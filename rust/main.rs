@@ -424,6 +424,7 @@ impl State {
     }
     fn stop_stream(&mut self, ui: &App, note: &str) {
         self.stream = None;
+        ui.set_stream_y(0);
         ui.set_streaming(false);
         ui.set_stream_note(note.into());
     }
@@ -699,10 +700,16 @@ impl State {
             None => self.area(now),
         };
         let placement = area.map(|a| {
+            let (dx, dy) = model::motion(&self.s, now, state);
+            let shift = if self.stream.is_some() {
+                ui.get_stream_y()
+            } else {
+                0
+            };
             a.place_scaled(
                 &self.s,
                 &self.model.frames[0],
-                model::motion(&self.s, now, state),
+                (dx, dy + shift),
                 model::scale(&self.s, state),
             )
         });

@@ -1,4 +1,5 @@
 use super::*;
+mod frame;
 
 pub(super) fn run() -> Result<(), String> {
     let dir = model::directory();
@@ -14,11 +15,21 @@ pub(super) fn run() -> Result<(), String> {
         .map_err(|e| format!("Профиль Vively занят: {e}"))?;
     std::env::set_var("SLINT_BACKEND", "winit-software");
     let ui = App::new().map_err(|e| e.to_string())?;
+    slint::set_xdg_app_id(frame::ID).map_err(|e| e.to_string())?;
     let bar = Placement::new().map_err(|e| e.to_string())?;
     let mut state = State::new()?;
-    ui.set_native_frame(true);
-    bar.set_native_frame(true);
-    state.studio.set_native_frame(true);
+    ui.set_linux_frame(true);
+    bar.set_linux_frame(true);
+    state.studio.set_linux_frame(true);
+    let main = ui.as_weak();
+    ui.on_start_drag(move || frame::drag(main.clone()));
+    let placement = bar.as_weak();
+    bar.on_start_drag(move || frame::drag(placement.clone()));
+    let studio = state.studio.as_weak();
+    state
+        .studio
+        .on_start_drag(move || frame::drag(studio.clone()));
+    frame::resize_studio(state.studio.window());
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     let icon = image::load_from_memory(include_bytes!(concat!(env!("OUT_DIR"), "/vively.png")))
         .map_err(|e| e.to_string())?
@@ -39,6 +50,13 @@ pub(super) fn run() -> Result<(), String> {
     let mut refresh = Instant::now();
     timer.start(TimerMode::Repeated, Duration::from_millis(30), move || {
         while let Ok((key, value)) = receiver.try_recv() {
+            if key == "shortcut" {
+                match frame::shortcut() {
+                    Ok(()) => ui.set_shortcut_note("Готово · перезапустите Vively".into()),
+                    Err(e) => desktop::alert(&format!("Не удалось создать ярлык: {e}")),
+                }
+                continue;
+            }
             let key = if key == "hide" && state.s.close_action == 2 {
                 "exit"
             } else {

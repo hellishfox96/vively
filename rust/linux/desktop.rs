@@ -28,6 +28,7 @@ struct Session {
     title: Atom,
     pid: Atom,
     compositor: Atom,
+    gtk_extents: Atom,
 }
 fn session() -> Fallible<Rc<Session>> {
     SESSION.with(|slot| {
@@ -45,6 +46,7 @@ fn session() -> Fallible<Rc<Session>> {
             clients: atom("_NET_CLIENT_LIST_STACKING")?,
             title: atom("_NET_WM_NAME")?,
             pid: atom("_NET_WM_PID")?,
+            gtk_extents: atom("_GTK_FRAME_EXTENTS")?,
             compositor: atom(&format!("_NET_WM_CM_S{screen}"))?,
             c,
         });
@@ -163,22 +165,63 @@ pub fn windows() -> Vec<Target> {
     })
     .collect()
 }
+// GTK and Chromium can draw transparent shadows inside the X11 drawable.
+// The WM's _NET_FRAME_EXTENTS, in contrast, are outside it.
+fn visible_rect(raw: Area, edges: [u32; 4]) -> Area {
+    let [l, r, t, b] = edges;
+    if l.saturating_add(r) >= raw.w as u32 || t.saturating_add(b) >= raw.h as u32 {
+        return raw;
+    }
+    Area {
+        x: raw.x + l as i32,
+        y: raw.y + t as i32,
+        w: raw.w - (l + r) as i32,
+        h: raw.h - (t + b) as i32,
+    }
+}
 pub fn bounds(w: Window) -> Option<Area> {
+    window_rect(w, false)
+}
+fn window_rect(w: Window, local: bool) -> Option<Area> {
     let x = session().ok()?;
     let attr = x.c.get_window_attributes(w).ok()?;
     let geo = x.c.get_geometry(w).ok()?;
-    let pos = x.c.translate_coordinates(w, x.root, 0, 0).ok()?;
+    let pos = if local {
+        None
+    } else {
+        Some(x.c.translate_coordinates(w, x.root, 0, 0).ok()?)
+    };
+    let extents =
+        x.c.get_property(false, w, x.gtk_extents, AtomEnum::CARDINAL, 0, 4)
+            .ok()?;
     if attr.reply().ok()?.map_state != MapState::VIEWABLE {
         return None;
     }
     let g = geo.reply().ok()?;
-    let p = pos.reply().ok()?;
-    Some(Area {
-        x: p.dst_x.into(),
-        y: p.dst_y.into(),
-        w: g.width.into(),
-        h: g.height.into(),
-    })
+    let (x, y) = if let Some(pos) = pos {
+        let p = pos.reply().ok()?;
+        (p.dst_x.into(), p.dst_y.into())
+    } else {
+        (0, 0)
+    };
+    let mut edges = [0; 4];
+    let props = extents.reply().ok()?;
+    if props.value_len == 4 && props.bytes_after == 0 {
+        if let Some(values) = props.value32() {
+            for (edge, v) in edges.iter_mut().zip(values) {
+                *edge = v;
+            }
+        }
+    }
+    Some(visible_rect(
+        Area {
+            x,
+            y,
+            w: g.width.into(),
+            h: g.height.into(),
+        },
+        edges,
+    ))
 }
 pub fn choose() -> Option<String> {
     let result = Command::new("zenity")
@@ -249,7 +292,7 @@ impl Overlay {
                 .is_some_and(|r| r.parent == parent)
     }
     pub fn client_area(&self) -> Option<Area> {
-        bounds(self.parent).map(|a| Area { x: 0, y: 0, ..a })
+        window_rect(self.parent, true)
     }
     fn create(target: Option<Window>, edit: bool) -> Fallible<Self> {
         let x = session()?;
@@ -523,6 +566,46 @@ fn x11_overlay_smoke() {
     assert!(input(&layer).is_empty());
     let mut child = Overlay::child(layer.hwnd).unwrap();
     assert!(child.attached(layer.hwnd));
+    assert_eq!(child.client_area(), Some(Area { x: 0, y: 0, ..a }));
+    use x11rb::wrapper::ConnectionExt as _;
+    layer
+        .x
+        .c
+        .change_property32(
+            PropMode::REPLACE,
+            layer.hwnd,
+            layer.x.gtk_extents,
+            AtomEnum::CARDINAL,
+            &[2, 3, 5, 30],
+        )
+        .unwrap()
+        .check()
+        .unwrap();
+    assert_eq!(
+        child.client_area(),
+        Some(Area {
+            x: 2,
+            y: 5,
+            w: 95,
+            h: 65
+        })
+    );
+    assert_eq!(
+        bounds(layer.hwnd),
+        Some(Area {
+            x: 12,
+            y: 20,
+            w: 95,
+            h: 65
+        })
+    );
+    layer
+        .x
+        .c
+        .delete_property(layer.hwnd, layer.x.gtk_extents)
+        .unwrap()
+        .check()
+        .unwrap();
     child
         .render(&model, 1, Area { x: 0, y: 0, ..a }, true, false)
         .unwrap();
