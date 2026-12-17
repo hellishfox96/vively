@@ -220,6 +220,21 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
     }
     DefWindowProcW(hwnd, msg, wp, lp)
 }
+pub fn layer_error(operation: &str, code: u32) -> String {
+    let detail = match code {
+        ERROR_ACCESS_DENIED => "Windows отказала в доступе к окну.",
+        ERROR_INVALID_WINDOW_HANDLE => "Окно больше недоступно. Выберите его заново.",
+        ERROR_INVALID_PARAMETER => "Windows отклонила параметры окна. Попробуйте оконный режим.",
+        0 => "Windows не сообщила причину.",
+        _ => {
+            return format!(
+                "{operation} · {}",
+                std::io::Error::from_raw_os_error(code as i32)
+            )
+        }
+    };
+    format!("{detail} ({operation}, код {code})")
+}
 pub struct Overlay {
     pub hwnd: HWND,
     parent: HWND,
@@ -229,11 +244,11 @@ pub struct Overlay {
 }
 impl Overlay {
     pub fn new(edit: bool) -> Result<Self, String> {
-        Self::create(edit, null_mut())
+        Self::create(edit, null_mut()).map_err(|code| layer_error("CreateWindowExW", code))
     }
-    pub fn child(parent: HWND) -> Result<Self, String> {
+    pub fn child(parent: HWND) -> Result<Self, u32> {
         if parent.is_null() {
-            return Err("Сначала выберите окно".into());
+            return Err(ERROR_INVALID_WINDOW_HANDLE);
         }
         Self::create(false, parent)
     }
@@ -255,7 +270,7 @@ impl Overlay {
             Some(r.into())
         }
     }
-    fn create(edit: bool, parent: HWND) -> Result<Self, String> {
+    fn create(edit: bool, parent: HWND) -> Result<Self, u32> {
         unsafe {
             let module = GetModuleHandleW(null());
             let class = w!("Vively.Layer");
@@ -292,7 +307,7 @@ impl Overlay {
                 null(),
             );
             if hwnd.is_null() {
-                return Err(std::io::Error::last_os_error().to_string());
+                return Err(GetLastError());
             }
             Ok(Self {
                 hwnd,
@@ -378,7 +393,7 @@ impl Overlay {
                 HWND_TOP
             };
             if SetWindowPos(self.hwnd, z, area.x, area.y, 0, 0, flags) == 0 {
-                return Err(std::io::Error::last_os_error().to_string());
+                return Err(layer_error("SetWindowPos", GetLastError()));
             }
         }
         self.last = Some((area, frame, flip));
@@ -425,11 +440,12 @@ impl Overlay {
             &blend,
             ULW_ALPHA,
         );
+        let error = (ok == 0).then(|| GetLastError());
         SelectObject(dc, old);
         DeleteObject(bmp);
         DeleteDC(dc);
-        if ok == 0 {
-            return Err("Не удалось обновить оверлей".into());
+        if let Some(code) = error {
+            return Err(layer_error("UpdateLayeredWindow", code));
         }
         Ok(())
     }

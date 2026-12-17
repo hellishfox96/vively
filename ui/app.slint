@@ -1,4 +1,3 @@
-export { TrayPanel } from "tray.slint";
 import { ScrollView } from "std-widgets.slint";
 import { PropertyHeading, Tip } from "foxray.slint";
 import { Segmented, MenuRow, Theme, Icons, Icon, IconButton, Field, CaptionButton, TabButton, Button2, Switch, Page, IRow, Chevron, Card, Section, PickerPanel, PickerOption, PickerScrollList } from "foxray.slint";
@@ -57,7 +56,29 @@ component DurationEdit inherits VerticalLayout {
     }
     changed seconds=>{if mod(root.seconds,60)!=0 {root.minutes=false;} value.text=root.minutes ? root.seconds/60 : root.seconds;}
 }
+// These guides are UI-only. They never enter model images or the overlay.
+component MouthGuide inherits Rectangle {
+    in property<int> frame;
+    width:36px;height:36px;
+    property<[string]> shapes:[
+        "M5 11 C5 4 19 4 19 11 C19 22 5 22 5 11 Z",
+        "M7 12 C7 4 17 4 17 12 C17 20 7 20 7 12 Z",
+        "M3 10 Q12 12 21 10 Q12 20 3 10 Z",
+        "M9 12 C9 8 15 8 15 12 C15 16 9 16 9 12 Z",
+        "M4 10 Q12 7 20 10 C19 19 5 19 4 10 Z",
+        "",
+        "M4 11 Q12 15 20 11",
+        "M5 10 Q12 9 19 10 Q12 19 5 10 Z",
+        "M3 10 Q12 9 21 10 Q20 16 12 15 Q4 16 3 10 Z",
+        "M6 12 Q6 8 12 9 Q18 8 18 12 Q18 16 12 15 Q6 16 6 12 Z"
+    ];
+    Icon{width:100%;height:100%;commands:root.shapes[root.frame - 5];tint:Theme.accent;stroke-width:1.6px;fill:Theme.bg;}
+    if root.frame==5 || root.frame==9:Icon{width:100%;height:100%;commands:"M9 15 Q12 13 15 15";tint:#ff958e;stroke-width:1.6px;}
+    if root.frame==12:Icon{width:100%;height:100%;commands:"M8 10 L9 12 H15 L16 10 Z";tint:Theme.text;fill:Theme.text;stroke-width:1px;}
+    if root.frame==13 || root.frame==14:Icon{width:100%;height:100%;commands:root.frame==13 ? "M6 12 H18" : "M8 12 H16";tint:Theme.text;stroke-width:1.5px;}
+}
 component FrameRow inherits Rectangle {
+    in property<int> frame-id;
     in property<string> name;
     in property<string> sub;
     in property<image> pic;
@@ -69,7 +90,8 @@ component FrameRow inherits Rectangle {
     if root.selected: Rectangle{x:0;y:17px;width:3px;height:30px;background:Theme.accent;border-radius:2px;}
     if root.pic.width>0:Image{x:10px;y:7px;width:50px;height:50px;source:root.pic;image-fit:contain;}
     if root.pic.width==0: Rectangle{x:13px;y:10px;width:44px;height:44px;border-radius:8px;background:Theme.card;
-        Icon{width:20px;height:20px;commands:Icons.layers;}}
+        if root.frame-id>=5 && root.frame-id<=14 && root.frame-id!=10:MouthGuide{frame:root.frame-id;}
+        if root.frame-id<5 || root.frame-id>=15 || root.frame-id==10:Icon{width:20px;height:20px;commands:Icons.layers;}}
     Txt{x:70px;y:9px;height:23px;width:parent.width - 90px;text:root.name;font-weight:600;color:root.selected ? Theme.accent : Theme.text;}
     StudioLabel{x:70px;y:32px;width:parent.width - 85px;text:root.sub;}
     if root.playing: Rectangle{x:parent.width - 15px;width:6px;height:6px;border-radius:3px;background:Theme.accent;}
@@ -125,7 +147,7 @@ export component Studio inherits Window {
     in property<bool> pinned;
     in property<string> status;
     in property<string> trained;
-    in property<int> next-vowel:5;
+    in property<int> next-sound:5;
     in property<int> recording:-1;
     in property<int> current;
     in property<int> dx;
@@ -146,7 +168,7 @@ export component Studio inherits Window {
     property<bool> custom:selected>=15;
     property<bool> lips:tab==2;
     property<int> mode:nums[5];
-    property<[string]> modes:["Отключено","По громкости","Гласные β","HeadAudio"];
+    property<[string]> modes:["Отключено","По громкости","Звуки β"];
     in-out property<bool> mode-open;
     property<length> menu-y;
     property<[int]> levels:[8,7,6,9,5];
@@ -160,7 +182,7 @@ export component Studio inherits Window {
     property<int> zoom:80;
     property<length> leftw:clamp(surface.width*0.23,208px,285px);
     property<length> rightw:clamp(surface.width*0.28,282px,340px);
-    property<int> target-vowel:recording>=5 ? recording : slot>=5 && slot<=9 ? slot : next-vowel;
+    property<int> target-sound:recording>=5 ? recording : slot>=5 && slot<=14 && slot!=10 ? slot : next-sound;
     callback action(string,int);
     surface:=WindowSurface {
         framed:root.linux-frame;
@@ -180,11 +202,11 @@ export component Studio inherits Window {
                 changed(i)=>{root.tab=i*2;root.action("pick",i==0 || root.mode==0 ? 0 : root.mode==1 ? 8 : 5);root.action("auto",0);}}
             list:=PickerScrollList{thumb-offset:10px;
                     for name[i] in root.labels:Rectangle{
-                        property<bool> visible-row:root.lips ? (root.mode==0 ? i<2 : (i>=5 && i<=9) || (i>=11 && i<=14 && root.mode==3)) : i<5 || i>=15;
+                        property<bool> visible-row:root.lips ? (root.mode==0 ? i<2 : (i>=5 && i<=9) || (i>=11 && i<=14 && root.mode==2)) : i<5 || i>=15;
                         property<int> frame:root.lips && root.mode==1 && i>=5 && i<=9 ? root.levels[i - 5] : i;
                         height:visible-row ? 67px : 0px;
                         if visible-row: FrameRow{
-                            name:root.title-for(frame);sub:root.subtitles[frame];pic:root.pictures[frame];selected:root.selected==frame;playing:root.slot<0 && root.current==frame;
+                            frame-id:frame;name:root.title-for(frame);sub:root.subtitles[frame];pic:root.pictures[frame];selected:root.selected==frame;playing:root.slot<0 && root.current==frame;
                             pick=>{root.action("pick",frame);}
                         }
                     }
@@ -221,8 +243,7 @@ export component Studio inherits Window {
                     PropertyHeading{text:"Режим";tip:[
                         "Для движения рта используются кадры «Тишина» и «Речь». Остальные реакции продолжают работать.",
                         "Чем громче голос, тем шире открыт рот. Пять ступеней используют PNG гласных У, И, О, Э и А.",
-                        "Обучите минимум две гласные на своём голосе. Для каждой выберите кадр и нажмите «Обучить».",
-                        "HeadAudio распознаёт звуки без обучения. Кадры согласных можно не добавлять."
+                        "Обучите хотя бы два звука. Тяните звук, указанный на карточке. Картинки губ служат подсказками и не выводятся на экран."
                     ][root.mode];}
                     Rectangle{
                         height:36px;border-radius:9px;background:mode-hit.has-hover || root.mode-open ? Theme.card2 : Theme.card;
@@ -239,7 +260,8 @@ export component Studio inherits Window {
                 HorizontalLayout{height:52px;spacing:10px;
                     Rectangle{width:54px;background:Theme.bg;border-radius:9px;
                         if root.pictures[root.selected].width>0:Image{source:root.pictures[root.selected];width:46px;height:46px;image-fit:contain;}
-                        if root.pictures[root.selected].width==0:Icon{width:20px;height:20px;commands:Icons.layers;}}
+                        if root.pictures[root.selected].width==0 && root.lips && root.mode>0:MouthGuide{frame:root.selected;}
+                        if root.pictures[root.selected].width==0 && (!root.lips || root.mode==0):Icon{width:20px;height:20px;commands:Icons.layers;}}
                     VerticalLayout{spacing:2px;
                         StudioLabel{text:root.files[root.selected]!="" ? root.files[root.selected] : root.selected==4 ? "Для сна нужен PNG" : "Свой PNG не назначен";min-width:0px;}
                         HorizontalLayout{height:30px;spacing:5px;
@@ -256,8 +278,8 @@ export component Studio inherits Window {
                     PropertyHeading{text:"Формат кадров";tip:root.flags[3] ? "Нарисуйте рот в нужном месте на прозрачном холсте того же размера, что и «Тишина». Он накладывается на неё без смещения." : "Каждый PNG звука содержит всю модель. Для отдельных PNG рта выберите «Только рот». Формат общий для всех звуков.";}
                     Segmented{items:["Весь кадр","Только рот"];current:root.flags[3] ? 1 : 0;equal-widths:true;changed(i)=>{root.action("layered",i);}}
                     if root.mode==2:Rectangle{height:1px;background:Theme.line;}
-                    if root.mode==2:PropertyHeading{text:"Обучение гласных";}
-                    if root.nums[5]==2:Button2{text:(root.recording>=5 ? "Слушаю «" : "Обучить «") + root.labels[root.target-vowel] + "»";primary:true;available:root.recording<0;clicked=>{root.action("learn",root.target-vowel);}}
+                    if root.mode==2:PropertyHeading{text:"Обучение звуков";}
+                    if root.nums[5]==2:Button2{text:(root.recording>=5 ? "Слушаю «" : "Обучить «") + root.labels[root.target-sound] + "»";primary:true;available:root.recording<0;clicked=>{root.action("learn",root.target-sound);}}
                     if root.nums[5]==2:StudioLabel{text:root.trained;}
                 }
                 if !root.lips && root.selected!=0 && root.selected!=10:Rectangle{height:1px;background:Theme.line;}
@@ -307,7 +329,7 @@ export component Studio inherits Window {
     if root.mode-open && root.lips: Rectangle{
         TouchArea{clicked=>{root.mode-open=false;}}
         Rectangle{
-            x:surface.width - root.rightw + 16px;y:root.menu-y;width:root.rightw - 32px;height:154px;
+            x:surface.width - root.rightw + 16px;y:root.menu-y;width:root.rightw - 32px;height:10px + root.modes.length * 36px;
             background:Theme.card2;border-radius:10px;border-width:1px;border-color:Theme.line;
             VerticalLayout{padding:5px;
                 for title[i] in root.modes:Rectangle{
@@ -477,6 +499,7 @@ export component App inherits Window {
     in-out property<int> stream-y:0;
     in property<string> shortcut-note:"Значок Vively в панели GNOME";
     in property<string> stream-note;
+    in property<bool> offer-admin;
     in property<[string]> screens;
     in property<[string]> windows;
     in property<[string]> inputs;
@@ -582,9 +605,22 @@ export component App inherits Window {
                 } }
                 if root.values[0]==2: Card { Setting {
                     title:"Режим трансляции · Beta";
-                    subtitle:root.stream-note!="" ? root.stream-note : root.streaming ? "Внутри окна до смены привязки" : "Показывать аватар при захвате окна";
+                    subtitle:root.streaming ? "Внутри окна до смены привязки" : "Показывать аватар при захвате окна";
                     checked:root.streaming;toggle=>{root.action("stream");}
                 } }
+                if root.values[0]==2 && root.stream-note!="": Card {
+                    VerticalLayout {padding:12px;spacing:9px;
+                        HorizontalLayout {spacing:7px;height:18px;
+                            Icon {width:16px;height:16px;commands:Icons.info;tint:Theme.accent;}
+                            Txt {text:root.offer-admin ? "Нужны права администратора" : "Трансляция недоступна";font-weight:600;horizontal-stretch:1;}
+                        }
+                        Text {text:root.stream-note;wrap:word-wrap;font-size:12px;color:Theme.muted;}
+                        if root.offer-admin: Button2 {
+                            text:"Перезапустить от имени администратора";primary:true;available:!root.update-busy;
+                            clicked=>{root.action("restart-admin");}
+                        }
+                    }
+                }
                 if root.linux-frame && root.streaming: Controls {
                     Range{label:"Сдвиг по вертикали";unit:"пкс";low:-100;high:100;value:root.stream-y;change(v)=>{root.stream-y=v;}}
                 }
@@ -613,9 +649,10 @@ export component App inherits Window {
                     spacing:6px;
                     Section {text:"КНОПКА «ЗАКРЫТЬ»";}
                     Segmented {
-                        items:root.linux-frame ? ["В панель задач","Выход"] : ["В трей","В панель задач","Выход"];
-                        current:root.close-action - (root.linux-frame ? 1 : 0);
-                        changed(i)=>{root.change("close-action",i + (root.linux-frame ? 1 : 0));}
+                        items:["В панель задач","Выход"];
+                        equal-widths:true;
+                        current:root.close-action - 1;
+                        changed(i)=>{root.change("close-action",i + 1);}
                     }
                 }
                 Section {text:"ПРИЛОЖЕНИЕ";}

@@ -101,7 +101,7 @@ fn studio_layout() {
                 click(t, 500., 250.);
                 assert!(!t.get_mode_open());
                 assert!(events.try_recv().is_err());
-                assert_eq!(state.s.studio.lip, 3);
+                assert_eq!(state.s.studio.lip, 2);
                 click(t, right + 125., 153.);
                 t.window().take_snapshot().unwrap();
             }
@@ -208,8 +208,8 @@ fn studio_layout() {
                 select_mode(&mut state, 2);
             }
             4 => {
-                for idx in 0..5 {
-                    let v = 5 + idx;
+                for idx in 0..9 {
+                    let v = if idx < 5 { 5 + idx } else { 6 + idx };
                     state.engine.begin_training(idx as usize, 2000);
                     state.studio.set_recording(v);
                     state.studio_tick(2200, 1);
@@ -228,7 +228,6 @@ fn studio_layout() {
                 state.studio_tick(7100, 0);
                 assert_eq!(state.s.voice_samples, old);
                 assert!(state.studio.get_status().contains("тихо"));
-                select_mode(&mut state, 3);
             }
             5 => {
                 let w = state.studio.window();
@@ -273,7 +272,7 @@ fn studio_layout() {
                 }
                 click(&state.studio, 90., 140.);
                 assert_eq!(events.try_recv().unwrap(), ("pick".into(), 8));
-                select_mode(&mut state, 3);
+                select_mode(&mut state, 2);
                 step = 5;
                 let base = Path::new("target").join(format!(
                     "studio-library-{}",
@@ -285,7 +284,7 @@ fn studio_layout() {
                 state.save_model(&ui, "Луна", &base).unwrap();
                 state.save_at = None;
                 let saved = library::list(&base).unwrap()[0].apply(&Settings::default());
-                assert_eq!(saved.studio.lip, 3);
+                assert_eq!(saved.studio.lip, 2);
                 assert_eq!(saved.studio.reactions[4].name, "Ярость");
                 assert_eq!(saved.studio.reactions[4].scale, 110);
                 for name in ["Сумерки", "Эфир", "Весна", "Зима", "Лето"] {
@@ -405,22 +404,6 @@ fn studio_layout() {
                 click(&ui, 90., 240.);
                 click(&ui, 250., 440.);
                 assert_eq!(rx.try_recv().unwrap(), ("select-model".into(), 0));
-                let menu = crate::ui::TrayPanel::new().unwrap();
-                tray::sync(&menu, &ui);
-                menu.set_panel(3);
-                menu.show().unwrap();
-                menu.window().take_snapshot().unwrap();
-                click(&menu, 90., 74.);
-                let shot = menu.window().take_snapshot().unwrap();
-                image::save_buffer(
-                    "target/confirm-tray.png",
-                    shot.as_bytes(),
-                    shot.width(),
-                    shot.height(),
-                    image::ColorType::Rgba8,
-                )
-                .unwrap();
-                menu.hide().unwrap();
                 slint::quit_event_loop().unwrap();
                 return;
             }
@@ -456,16 +439,6 @@ fn custom_reactions() {
     assert_eq!(e.react(&s, 250, 0.42, 1), 15);
     assert_eq!(e.react(&s, 400, 0.42, 1), 16);
     assert_eq!(e.react(&s, 3000, 0., 0), 17);
-}
-pub fn check_round_menu(hwnd: HWND) {
-    use windows_sys::Win32::Graphics::Gdi::*;
-    unsafe {
-        let region = CreateRectRgn(0, 0, 0, 0);
-        assert_ne!(GetWindowRgn(hwnd, region), 0);
-        assert_eq!(PtInRegion(region, 0, 0), 0);
-        assert_ne!(PtInRegion(region, 50, 50), 0);
-        DeleteObject(region);
-    }
 }
 #[test]
 fn task_icons_are_embedded() {
@@ -734,4 +707,110 @@ fn layered_input() {
 #[ignore = "Requires an interactive Windows desktop"]
 fn desktop_smoke() {
     run().unwrap();
+}
+
+#[test]
+fn old_close_preferences() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(Settings::default().close_action, 1);
+    for (old, expected) in [(0, 1), (1, 1), (2, 2)] {
+        let s = Settings {
+            close_action: old,
+            ..Default::default()
+        };
+        std::fs::write(
+            dir.path().join("settings.xml"),
+            quick_xml::se::to_string(&s).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            Settings::read_from(dir.path(), false).unwrap().close_action,
+            expected
+        );
+    }
+}
+#[test]
+fn stale_stream_target() {
+    let hwnd = Overlay::new(false).unwrap().hwnd;
+    let err = Overlay::child(hwnd).err().expect("destroyed parent");
+    assert_eq!(err, ERROR_INVALID_WINDOW_HANDLE);
+}
+
+// Run standalone, so the temporary target never competes with the input test.
+#[test]
+#[ignore = "Requires an interactive Windows desktop"]
+fn stream_other_process() {
+    const FLAG: &str = "VIVELY_TEST_TARGET";
+    let deadline = Instant::now() + Duration::from_secs(10);
+    if std::env::var_os(FLAG).is_some() {
+        unsafe {
+            let hwnd = CreateWindowExW(
+                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                w!("STATIC"),
+                w!("Vively stream test"),
+                WS_POPUP | WS_VISIBLE,
+                80,
+                80,
+                240,
+                160,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            assert!(!hwnd.is_null());
+            let mut msg: MSG = std::mem::zeroed();
+            while IsWindow(hwnd) != 0 && Instant::now() < deadline {
+                while PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 {
+                    DispatchMessageW(&msg);
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        return;
+    }
+    let mut host = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "tests::stream_other_process"])
+        .env(FLAG, "1")
+        .spawn()
+        .unwrap();
+    let target = loop {
+        if let Some(t) = desktop::windows()
+            .into_iter()
+            .find(|t| t.pid == host.id() && t.title == "Vively stream test")
+        {
+            break t;
+        }
+        assert!(
+            Instant::now() < deadline && host.try_wait().unwrap().is_none(),
+            "test window missing"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let model = Model::load(&Settings::default()).unwrap();
+    let mut layer = Overlay::child(target.handle).unwrap();
+    assert!(layer.attached(target.handle));
+    let client = layer.client_area().unwrap();
+    let area = Area {
+        x: client.w - 80,
+        y: client.h - 80,
+        w: 80,
+        h: 80,
+    };
+    layer.render(&model, 0, area, false, true).unwrap();
+    layer.render(&model, 1, area, false, false).unwrap();
+    assert_eq!(
+        desktop::bounds(layer.hwnd),
+        Some(Area {
+            x: 240,
+            y: 160,
+            w: 80,
+            h: 80
+        })
+    );
+    drop(layer);
+    unsafe {
+        PostMessageW(target.handle, WM_CLOSE, 0, 0);
+    }
+    assert!(host.wait().unwrap().success());
 }

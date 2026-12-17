@@ -46,7 +46,7 @@ impl Default for Settings {
         Self {
             studio: Default::default(),
             voice_samples: vec![],
-            close_action: 0,
+            close_action: 1,
             anchor: "Screen".into(),
             corner: "BottomRight".into(),
             screen: String::new(),
@@ -120,8 +120,8 @@ impl Settings {
         let xml = fs::read_to_string(path).map_err(|e| e.to_string())?;
         let mut s: Self = quick_xml::de::from_str(xml.trim_start_matches('\u{feff}'))
             .map_err(|e| e.to_string())?;
-        if !(0..=2).contains(&s.close_action) {
-            s.close_action = 0;
+        if s.close_action != 2 {
+            s.close_action = 1;
         }
         s.size = s.size.clamp(48, 800);
         s.margin = s.margin.clamp(0, 100);
@@ -130,7 +130,6 @@ impl Settings {
         s.studio.hold = s.studio.hold.clamp(0, 1500);
         s.studio.sleep = s.studio.sleep.clamp(1, 3600);
         s.studio.force = s.studio.force.clamp(0, 32);
-        s.studio.lip = s.studio.lip.clamp(0, 3);
         s.studio.extra.resize(SLOTS - 3, String::new());
         s.speech_hold = s.speech_hold.clamp(0, 1200);
         s.blink_interval = s.blink_interval.clamp(1, 20);
@@ -235,11 +234,16 @@ pub struct StudioConfig {
     pub hold: i32,
     pub sleep: i32,
     pub force: i32,
+    #[serde(deserialize_with = "read_lip_mode")]
     pub lip: i32,
     pub cry: bool,
     pub motion: bool,
     pub decoration: bool,
     pub layered: bool,
+}
+// Both library entries and settings can contain the retired automatic mode (3).
+fn read_lip_mode<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
+    Ok(i32::deserialize(d)?.clamp(0, 2))
 }
 impl Default for StudioConfig {
     fn default() -> Self {

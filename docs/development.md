@@ -12,13 +12,12 @@
 
 Логотип берётся из `logo.svg`. При сборке `build.rs` создаёт набор значков Windows от 16 до 256 пикселей и встраивает его в Vively.exe. Для запуска достаточно одного EXE.
 
-Общие компоненты Foxray находятся в `ui/foxray.slint`, окно и вкладки Vively — в `ui/app.slint`, панель трея — в `ui/tray.slint`. Cargo собирает Slint через `build.rs`. Оверлей и захват звука работают через Windows API. Для проверки окон нужен интерактивный рабочий стол Windows. Тест desktop_smoke открывает микрофон при включённом захвате и сохраняет снимки вкладок с текущей моделью в target.
+Общие компоненты Foxray находятся в `ui/foxray.slint`, окно и вкладки Vively — в `ui/app.slint`. Cargo собирает Slint через `build.rs`. Оверлей и захват звука работают через Windows API. Для проверки окон нужен интерактивный рабочий стол Windows. Тест desktop_smoke открывает микрофон при включённом захвате и сохраняет снимки вкладок с текущей моделью в target.
 
 ```powershell
 cargo build --release --locked
 New-Item -ItemType Directory -Force -Path dist/v1.0.0
 Copy-Item target/release/Vively.exe dist/v1.0.0/
-Copy-Item third_party/HeadAudio/LICENSE dist/v1.0.0/HeadAudio-LICENSE.txt
 cargo test --release --locked --bin Vively -- --test-threads=1
 ```
 

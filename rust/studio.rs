@@ -8,7 +8,7 @@ fn match_trained_spectra() {
     };
     let mut s = Settings::default();
     s.studio.lip = 2;
-    s.voice_samples = [8., 40.]
+    s.voice_samples = [8., 40., 12., 16., 20., 4., 80., 140., 100.]
         .map(|n| {
             features(&tone(n))
                 .iter()
@@ -18,19 +18,42 @@ fn match_trained_spectra() {
         })
         .to_vec();
     let mut engine = Engine::new(&s);
-    for (n, t, id) in [(8., 100, 5), (40., 200, 6)] {
+    for (i, n) in [8., 40., 12., 16., 20., 4., 80., 140., 100.]
+        .into_iter()
+        .enumerate()
+    {
+        let t = 100 * (i as u64 + 1);
+        let id = [5, 6, 7, 8, 9, 11, 12, 13, 14][i];
         engine.sample(&s, &tone(n), 0.2, t);
         assert_eq!(engine.react(&s, t, 0.2, 1), id);
     }
 }
+#[cfg(test)]
+#[test]
+fn legacy_speech_profiles() {
+    let mut s = Settings::default();
+    s.studio.lip = 3;
+    s.set_path(14, "sh.png".into());
+    s.voice_samples = vec!["0.5 ".repeat(32); 5];
+    let xml = quick_xml::se::to_string(&s).unwrap();
+    let loaded: Settings = quick_xml::de::from_str(&xml).unwrap();
+    assert_eq!(loaded.studio.lip, 2);
+    let engine = Engine::new(&loaded);
+    assert_eq!(engine.profiles.iter().flatten().count(), 5);
+    assert_eq!(engine.next_sound(&loaded), 14);
+    assert_eq!(resolve(&loaded, 14), 14);
+}
 use super::*;
-const VOWELS: [&str; 5] = ["А", "О", "И", "У", "Э"];
-type Spectrum = [f32; 32];
+// Profile order is persisted. Slot 10 is the accessory, never a speech frame.
+const SOUND_SLOTS: [usize; 9] = [5, 6, 7, 8, 9, 11, 12, 13, 14];
+const BANDS: usize = 48;
+type Spectrum = [f32; BANDS];
 
-// Log energy in 100 Hz bands, independent of input gain. One 20ms mono WinMM buffer.
+// 20 ms at 48 kHz. Keep the original 32 vowel bands and add 16 wider
+// bands up to 8.1 kHz to distinguish fricatives such as С and Ш.
 fn features(samples: &[i16]) -> Spectrum {
-    let mut bands = [0f32; 32];
-    for bin in 2..66 {
+    let mut bands = [0f32; BANDS];
+    for bin in 2..162 {
         let c = 2. * (std::f32::consts::TAU * bin as f32 / 960.).cos();
         let (mut a, mut b) = (0., 0.);
         for &sample in samples {
@@ -38,17 +61,25 @@ fn features(samples: &[i16]) -> Spectrum {
             b = a;
             a = x;
         }
-        bands[(bin - 2) / 2] += (a * a + b * b - c * a * b).max(0.);
+        let band = if bin < 66 {
+            (bin - 2) / 2
+        } else {
+            32 + (bin - 66) / 6
+        };
+        bands[band] += (a * a + b * b - c * a * b).max(0.);
     }
     let sum = bands.iter().sum::<f32>().max(1e-8);
     bands.map(|x| (1. + 1000. * x / sum).ln())
 }
 fn profile(s: &str) -> Option<Spectrum> {
-    let values = s
+    let mut values = s
         .split_whitespace()
         .map(str::parse::<f32>)
         .collect::<Result<Vec<_>, _>>()
         .ok()?;
+    if values.len() == 32 {
+        values.resize(BANDS, 0.);
+    }
     if values.iter().all(|v| v.is_finite()) {
         values.try_into().ok()
     } else {
@@ -66,26 +97,25 @@ pub struct Engine {
     held: Vec<u64>,
     manual: Option<usize>,
     cry_until: u64,
-    vowel: usize,
+    sound_frame: usize,
     updated: u64,
-    profiles: [Option<Spectrum>; 5],
+    profiles: [Option<Spectrum>; SOUND_SLOTS.len()],
     training: Option<Training>,
-    head: headaudio::Detector,
 }
 impl Engine {
-    fn next_vowel(&self, s: &Settings) -> usize {
+    fn next_sound(&self, s: &Settings) -> usize {
         let paths = s.paths();
-        (0..5)
-            .min_by_key(|&i| (self.profiles[i].is_some(), paths[i + 5].is_empty()))
-            .unwrap()
-            + 5
+        let i = (0..SOUND_SLOTS.len())
+            .min_by_key(|&i| (self.profiles[i].is_some(), paths[SOUND_SLOTS[i]].is_empty()))
+            .unwrap();
+        SOUND_SLOTS[i]
     }
     pub(super) fn begin_training(&mut self, idx: usize, now: u64) {
         self.training = Some(Training {
             idx,
             until: now + 2000,
             count: 0,
-            sum: [0.; 32],
+            sum: [0.; BANDS],
         });
     }
     pub fn new(s: &Settings) -> Self {
@@ -94,43 +124,42 @@ impl Engine {
             held: vec![],
             manual: None,
             cry_until: 0,
-            vowel: 1,
+            sound_frame: 1,
             updated: 0,
             training: None,
-            head: Default::default(),
             profiles: std::array::from_fn(|i| s.voice_samples.get(i).and_then(|v| profile(v))),
         }
     }
     pub fn reset_audio(&mut self) {
-        self.head = Default::default();
-        self.vowel = 1;
+        self.updated = 0;
+        self.sound_frame = 1;
         self.cry_until = 0;
         self.held.clear();
     }
     pub fn sample(&mut self, s: &Settings, samples: &[i16], rms: f32, now: u64) {
-        if s.studio.lip == 3 {
-            self.head.push(samples);
-        }
         if rms < s.threshold as f32 / 100. {
             return;
         }
+        let classify = s.studio.lip == 2
+            && self.profiles.iter().flatten().count() >= 2
+            && now >= self.updated + 40;
+        if !classify && self.training.is_none() {
+            return;
+        }
+        let spectrum = features(samples);
         if let Some(t) = &mut self.training {
             if now <= t.until {
-                for (sum, v) in t.sum.iter_mut().zip(features(samples)) {
+                for (sum, v) in t.sum.iter_mut().zip(spectrum) {
                     *sum += v;
                 }
                 t.count += 1;
             }
         }
-        if s.studio.lip != 2
-            || self.profiles.iter().flatten().count() < 2
-            || now < self.updated + 70
-        {
+        if !classify {
             return;
         }
-        let spectrum = features(samples);
         self.updated = now;
-        self.vowel = self
+        self.sound_frame = self
             .profiles
             .iter()
             .enumerate()
@@ -141,7 +170,7 @@ impl Engine {
                     .zip(spectrum)
                     .map(|(x, y)| (x - y).powi(2))
                     .sum::<f32>();
-                Some((i + 5, d))
+                Some((SOUND_SLOTS[i], d))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map_or(1, |p| p.0);
@@ -203,7 +232,7 @@ impl Engine {
                 if level * 100. >= s.threshold as f32 {
                     let amount = (level * 100. - s.threshold as f32)
                         / (cfg.limit - s.threshold).max(1) as f32;
-                    self.vowel = if amount < 0.15 {
+                    self.sound_frame = if amount < 0.15 {
                         8
                     } else if amount < 0.35 {
                         7
@@ -215,10 +244,9 @@ impl Engine {
                         5
                     };
                 }
-                self.vowel
+                self.sound_frame
             }
-            2 => self.vowel,
-            3 => self.head.frame(),
+            2 => self.sound_frame,
             _ => 1,
         }
     }
@@ -266,10 +294,10 @@ const LABELS: [&str; 15] = [
     "У",
     "Э",
     "Аксессуар",
-    "МБП",
-    "ФВ",
-    "СЗЦ",
-    "ШЖЧЩ",
+    "М",
+    "Ф",
+    "С",
+    "Ш",
 ];
 pub fn label(s: &Settings, id: usize) -> &str {
     if id < model::SLOTS {
@@ -309,6 +337,19 @@ impl State {
             4 if c.sleep_enabled => format!("Через {}", duration(c.sleep)),
             2..=4 => "Выключено".into(),
             5..=14 => {
+                if c.lip == 2
+                    && SOUND_SLOTS
+                        .iter()
+                        .position(|&slot| slot == i)
+                        .is_some_and(|idx| self.engine.profiles[idx].is_some())
+                {
+                    return if self.s.paths()[i].is_empty() {
+                        "Обучено · Нет PNG"
+                    } else {
+                        "Обучено · PNG"
+                    }
+                    .into();
+                }
                 if self.s.paths()[i].is_empty() {
                     "Нет PNG".into()
                 } else {
@@ -387,13 +428,9 @@ impl State {
                 self.s.shake_enabled,
             ][..],
         ));
-        let learned: Vec<_> = VOWELS
-            .iter()
-            .enumerate()
-            .filter_map(|(i, v)| self.engine.profiles[i].map(|_| *v))
-            .collect();
-        t.set_next_vowel(self.engine.next_vowel(&self.s) as i32);
-        t.set_trained(format!("Обучено · {} / 5    {}", learned.len(), learned.join(" ")).into());
+        let count = self.engine.profiles.iter().flatten().count();
+        t.set_next_sound(self.engine.next_sound(&self.s) as i32);
+        t.set_trained(format!("Обучено звуков · {count} из {}", SOUND_SLOTS.len()).into());
     }
     pub fn open_studio(&mut self, ui: &App) -> Result<(), String> {
         self.studio.set_logo(ui.get_logo());
@@ -640,7 +677,7 @@ impl State {
                 c.motion = !c.motion;
                 self.studio.set_slot(-1);
             }
-            "st-lip" => {
+            "st-lip" if (0..=2).contains(&v) => {
                 self.studio.set_selected(match v {
                     0 => 0,
                     1 => 8,
@@ -653,7 +690,10 @@ impl State {
                 self.engine.reset_audio();
                 self.studio.set_status("".into());
             }
-            "st-learn" if (5..10).contains(&v) => {
+            "st-learn" if c.lip == 2 => {
+                let Some(idx) = SOUND_SLOTS.iter().position(|&slot| slot == v as usize) else {
+                    return Ok(());
+                };
                 if self.engine.training.is_some() {
                     return Ok(());
                 }
@@ -668,13 +708,12 @@ impl State {
                     );
                     return Ok(());
                 }
-                let idx = (v - 5) as usize;
                 self.engine.begin_training(idx, now);
                 self.studio.set_recording(v);
                 self.studio.set_status(
                     format!(
                         "Произнесите протяжно «{}» в течение двух секунд",
-                        VOWELS[idx]
+                        LABELS[SOUND_SLOTS[idx]]
                     )
                     .into(),
                 );
@@ -750,7 +789,7 @@ impl State {
             t.set_status(
                 format!(
                     "Тяните «{}» · {:.1} с · {}",
-                    VOWELS[a.idx],
+                    LABELS[SOUND_SLOTS[a.idx]],
                     a.until.saturating_sub(now) as f32 / 1000.,
                     if a.count >= 12 {
                         "Сигнал получен"
@@ -773,7 +812,9 @@ impl State {
                 t.set_status("Слишком тихо. Проверьте порог речи и повторите.".into())
             } else {
                 let p = a.sum.map(|x| x / a.count as f32);
-                self.s.voice_samples.resize(5, String::new());
+                self.s
+                    .voice_samples
+                    .resize(SOUND_SLOTS.len(), String::new());
                 self.s.voice_samples[a.idx] = p
                     .iter()
                     .map(|v| v.to_string())
@@ -783,13 +824,14 @@ impl State {
                 let count = self.engine.profiles.iter().flatten().count();
                 t.set_status(
                     format!(
-                        "«{}» готово · {} из 5 · {}",
-                        VOWELS[a.idx],
+                        "«{}» готово · {} из {} · {}",
+                        LABELS[SOUND_SLOTS[a.idx]],
                         count,
+                        SOUND_SLOTS.len(),
                         if count < 2 {
-                            "Обучите ещё одну гласную"
+                            "Обучите ещё один звук"
                         } else if self.s.studio.lip != 2 {
-                            "Выберите «Гласные β»"
+                            "Выберите «Звуки β»"
                         } else {
                             "Проверка — «Авто»"
                         }

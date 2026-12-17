@@ -57,15 +57,10 @@ pub(super) fn run() -> Result<(), String> {
                 }
                 continue;
             }
-            let key = if key == "hide" && state.s.close_action == 2 {
-                "exit"
-            } else {
-                key.as_str()
-            };
-            if let Err(e) = state.command(&ui, &bar, key, value) {
+            if let Err(e) = state.command(&ui, &bar, &key, value) {
                 desktop::alert(&e);
             }
-            if key == "exit" {
+            if key == "exit" || (key == "hide" && state.s.close_action == 2) {
                 return;
             }
         }

@@ -29,7 +29,7 @@ fn main() {
         for n in [16u32,20,24,28,32,36,40,48,64,96,128,256] {
             let mut pix=resvg::tiny_skia::Pixmap::new(n,n).unwrap();
             // Tighten the transparent margins on small icons only. Render the
-            // vector at the target size to preserve detail on the tray.
+            // vector at the target size to preserve detail in the taskbar.
             let side=tree.size().width().max(tree.size().height());
             let bounds=tree.root().abs_stroke_bounding_box();
             let zoom=if id=="1" && n<=64 {(0.90*side/bounds.width().max(bounds.height())).max(1.)}else{1.};

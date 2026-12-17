@@ -14,7 +14,7 @@ output.mkdir(exist_ok=True)
 windows = platform == "windows"
 exe = "Vively.exe" if windows else "Vively"
 suffix = "windows-x64" if windows else "linux-x86_64"
-files = {exe: binary, "HeadAudio-LICENSE.txt": "third_party/HeadAudio/LICENSE"}
+files = {exe: binary}
 if not windows:
     files["LINUX.md"] = "LINUX.md"
 folder = "Vively-Portable"
