@@ -30,9 +30,7 @@ pub struct Entry {
 }
 
 pub fn root() -> PathBuf {
-    crate::model::portable::root()
-        .map(|dir| dir.join("models"))
-        .unwrap_or_else(|| crate::model::system_directory().join("library"))
+    crate::model::directory().join("models")
 }
 
 impl Entry {

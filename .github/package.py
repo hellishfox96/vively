@@ -1,6 +1,5 @@
 """Build the public release from an explicit list. Never include a local profile."""
 import re
-import shutil
 import sys
 import tarfile
 import zipfile
@@ -15,23 +14,19 @@ output.mkdir(exist_ok=True)
 windows = platform == "windows"
 exe = "Vively.exe" if windows else "Vively"
 suffix = "windows-x64" if windows else "linux-x86_64"
-shutil.copyfile(binary, output / ("Vively-" + suffix + (".exe" if windows else "")))
-for portable in (False, True):
-    files = {exe: binary, "HeadAudio-LICENSE.txt": "third_party/HeadAudio/LICENSE"}
-    if portable:
-        files["portable.txt"] = "portable.txt"
-    if not windows:
-        files["LINUX.md"] = "LINUX.md"
-    folder = "Vively-Portable" if portable else "Vively"
-    name = f"{folder}-{version}-{suffix}"
-    if windows:
-        with zipfile.ZipFile(output / (name + ".zip"), "w", zipfile.ZIP_DEFLATED) as archive:
-            for dest, source in files.items():
-                archive.write(source, f"{folder}/{dest}")
-    else:
-        with tarfile.open(output / (name + ".tar.gz"), "w:gz") as archive:
-            for dest, source in files.items():
-                entry = archive.gettarinfo(source, f"{folder}/{dest}")
-                entry.mode = 0o755 if dest == exe else 0o644
-                with open(source, "rb") as stream:
-                    archive.addfile(entry, stream)
+files = {exe: binary, "HeadAudio-LICENSE.txt": "third_party/HeadAudio/LICENSE"}
+if not windows:
+    files["LINUX.md"] = "LINUX.md"
+folder = "Vively-Portable"
+name = f"{folder}-{version}-{suffix}"
+if windows:
+    with zipfile.ZipFile(output / (name + ".zip"), "w", zipfile.ZIP_DEFLATED) as archive:
+        for dest, source in files.items():
+            archive.write(source, f"{folder}/{dest}")
+else:
+    with tarfile.open(output / (name + ".tar.gz"), "w:gz") as archive:
+        for dest, source in files.items():
+            entry = archive.gettarinfo(source, f"{folder}/{dest}")
+            entry.mode = 0o755 if dest == exe else 0o644
+            with open(source, "rb") as stream:
+                archive.addfile(entry, stream)

@@ -38,11 +38,16 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: python .github/package.py ${{ matrix.platform }} ${{ matrix.binary }} "$GITHUB_REF_NAME"
         shell: bash
+      - name: Verify the updater can read the packaged binary
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          VIVELY_RELEASE_BINARY: ${{ matrix.binary }}
+        run: cargo test --release --locked --bin Vively -- packaged_update --ignored
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/')
         with:
           name: ${{ matrix.platform }}
-          path: release/*
+          path: release/Vively-Portable-*
           if-no-files-found: error
 
   release:
@@ -52,6 +57,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: release
@@ -60,5 +68,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "Vively $GITHUB_REF_NAME"
+          notes=".github/releases/$GITHUB_REF_NAME.md"
+          options=(--generate-notes)
+          if [[ -f "$notes" ]]; then
+            options=(--notes-file "$notes")
+            for name in $(grep -oE '/download/[^/]+/[^)]+' "$notes" | cut -d/ -f4); do
+              test -s "release/$name"
+            done
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          files=("release/Vively-Portable-$version-windows-x64.zip" "release/Vively-Portable-$version-linux-x86_64.tar.gz")
+          for file in "${files[@]}"; do test -s "$file"; done
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${options[@]}" --title "Vively $GITHUB_REF_NAME"
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

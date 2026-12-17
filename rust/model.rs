@@ -99,11 +99,11 @@ pub fn system_directory() -> PathBuf {
 #[path = "portable.rs"]
 pub mod portable;
 pub fn directory() -> PathBuf {
-    portable::root().cloned().unwrap_or_else(system_directory)
+    portable::root().clone()
 }
 impl Settings {
     pub fn load() -> Result<Self, String> {
-        Self::read_from(&directory(), portable::root().is_some())
+        Self::read_from(&directory(), true)
     }
     pub(super) fn read_from(dir: &std::path::Path, portable: bool) -> Result<Self, String> {
         let mut path = dir.join(if portable {
@@ -143,10 +143,7 @@ impl Settings {
         Ok(s)
     }
     pub fn save(&self) -> Result<(), String> {
-        if let Some(dir) = portable::root() {
-            return portable::save(self, dir);
-        }
-        self.write_to(&system_directory(), "settings-rust.xml")
+        portable::save(self, portable::root())
     }
     fn write_to(&self, dir: &std::path::Path, file: &str) -> Result<(), String> {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;

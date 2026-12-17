@@ -6,15 +6,13 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-// Decide once, so removing the marker mid-session cannot redirect a pending save.
-pub fn root() -> Option<&'static PathBuf> {
-    static ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
+pub fn root() -> &'static PathBuf {
+    static ROOT: OnceLock<PathBuf> = OnceLock::new();
     ROOT.get_or_init(|| {
-        let exe = std::env::current_exe().ok()?;
-        let dir = exe.parent()?;
-        dir.join("portable.txt").is_file().then(|| dir.join("data"))
+        std::env::current_exe()
+            .expect("Vively executable path")
+            .with_file_name("data")
     })
-    .as_ref()
 }
 
 fn map_images(
@@ -74,7 +72,7 @@ fn copy_png(path: &Path, dir: &Path) -> Result<PathBuf, String> {
     Ok(dest)
 }
 pub fn import_png(path: String) -> Result<String, String> {
-    let Some(dir) = root() else { return Ok(path) };
+    let dir = root();
     Ok(copy_png(Path::new(&path), dir)?
         .to_string_lossy()
         .into_owned())
@@ -145,9 +143,7 @@ pub fn handle_import() {
     if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("--import-profile")) {
         return;
     }
-    let result = root()
-        .ok_or_else(|| "Нужен файл portable.txt рядом с Vively".to_string())
-        .and_then(|dest| import(&super::system_directory(), dest));
+    let result = import(&super::system_directory(), root());
     if let Err(e) = result {
         eprintln!("{e}");
         std::process::exit(1)

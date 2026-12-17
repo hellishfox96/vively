@@ -31,10 +31,10 @@ struct Upgrade {
     version: Version,
     asset: Asset,
 }
-fn asset_name() -> Result<&'static str, String> {
+fn asset_name(version: &Version) -> Result<String, String> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("windows", "x86_64") => Ok("Vively-windows-x64.exe"),
-        ("linux", "x86_64") => Ok("Vively-linux-x86_64"),
+        ("windows", "x86_64") => Ok(format!("Vively-Portable-{version}-windows-x64.zip")),
+        ("linux", "x86_64") => Ok(format!("Vively-Portable-{version}-linux-x86_64.tar.gz")),
         _ => Err("Платформа не поддерживается".into()),
     }
 }
@@ -50,7 +50,7 @@ fn select(release: Release) -> Result<Option<Upgrade>, String> {
     if version <= Version::parse(VERSION).unwrap() {
         return Ok(None);
     }
-    let name = asset_name()?;
+    let name = asset_name(&version)?;
     let asset = release
         .assets
         .into_iter()
@@ -103,7 +103,6 @@ fn verify(bytes: &[u8], asset: &Asset) -> Result<(), String> {
         .collect::<String>();
     if bytes.len() as u64 != asset.size
         || asset.digest.as_deref() != Some(&format!("sha256:{hash}"))
-        || !bytes.starts_with(if cfg!(windows) { b"MZ" } else { b"\x7fELF" })
     {
         return Err("Сборка не прошла проверку".into());
     }
@@ -121,7 +120,43 @@ fn download(u: Upgrade) -> Result<Vec<u8>, String> {
     .read_to_end(&mut bytes)
     .map_err(|_| "Загрузка прервана")?;
     verify(&bytes, &u.asset)?;
-    Ok(bytes)
+    extract(&bytes).map_err(|_| "Не удалось прочитать программу из архива".into())
+}
+// Never extract arbitrary paths or overwrite user data from the archive.
+fn extract(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
+    use std::io::ErrorKind::InvalidData;
+    let mut exe = Vec::new();
+    #[cfg(windows)]
+    {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))?;
+        let file = archive.by_name("Vively-Portable/Vively.exe")?;
+        if !file.is_file() || file.size() > LIMIT {
+            return Err(InvalidData.into());
+        }
+        file.take(LIMIT + 1).read_to_end(&mut exe)?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let mut archive =
+            tar::Archive::new(flate2::read::GzDecoder::new(bytes).take(LIMIT + 1024 * 1024));
+        for file in archive.entries()? {
+            let file = file?;
+            if file.path()?.as_ref() == Path::new("Vively-Portable/Vively")
+                && file.header().entry_type().is_file()
+            {
+                if file.size() > LIMIT {
+                    return Err(InvalidData.into());
+                }
+                file.take(LIMIT + 1).read_to_end(&mut exe)?;
+                break;
+            }
+        }
+    }
+    if exe.len() as u64 > LIMIT || !exe.starts_with(if cfg!(windows) { b"MZ" } else { b"\x7fELF" })
+    {
+        return Err(InvalidData.into());
+    }
+    Ok(exe)
 }
 fn replace(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
@@ -234,11 +269,22 @@ mod tests {
             draft: false,
             prerelease: false,
             assets: vec![Asset {
-                name: asset_name().unwrap().into(),
+                name: asset_name(&Version::parse(tag.trim_start_matches('v')).unwrap()).unwrap(),
                 size: 1024,
                 digest: Some(format!("sha256:{}", "a".repeat(64))),
             }],
         }
+    }
+    #[test]
+    #[ignore = "Requires a packaged release"]
+    fn packaged_update() {
+        let archive =
+            Path::new("release").join(asset_name(&Version::parse(VERSION).unwrap()).unwrap());
+        let binary = std::env::var_os("VIVELY_RELEASE_BINARY").unwrap();
+        assert_eq!(
+            extract(&std::fs::read(archive).unwrap()).unwrap(),
+            std::fs::read(binary).unwrap()
+        );
     }
     #[test]
     fn stable_matching_release_only() {
@@ -255,6 +301,7 @@ mod tests {
     }
     #[test]
     fn integrity_and_profile() {
+        assert!(extract(b"invalid archive").is_err());
         let bytes: &[u8] = if cfg!(windows) {
             b"MZexample"
         } else {
@@ -276,7 +323,8 @@ mod tests {
         assert!(verify(&bad, &asset).is_err());
         let root = tempfile::tempdir().unwrap();
         let exe = root.path().join("Vively.exe");
-        let marker = root.path().join("portable.txt");
+        let marker = root.path().join("data/settings.xml");
+        std::fs::create_dir(root.path().join("data")).unwrap();
         std::fs::write(&exe, b"old").unwrap();
         std::fs::write(&marker, b"keep").unwrap();
         replace(&exe, bytes).unwrap();
