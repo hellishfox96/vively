@@ -1,0 +1,908 @@
+// Общие компоненты из Foxray ui/app.slint. Содержимое вкладок находится в app.slint.
+export global Theme {
+    out property <color> bg: #101216;
+    out property <color> panel: #16191f;
+    out property <color> card: #1c2028;
+    out property <color> card2: #232833;
+    out property <color> group-header: #20242d;
+    out property <color> row-divider: #222731;
+    out property <color> line: #2a303b;
+    out property <color> text: #eceef2;
+    out property <color> muted: #8b93a1;
+    out property <color> dim: #5d6573;
+    out property <color> accent: #28ceb3;
+    out property <color> ok: #28ceb3;
+    out property <color> warn: #e7b43c;
+    out property <color> bad: #ec6a5e;
+    out property <color> vpn: #5b8cff;
+    out property <color> zap: #a970ff;
+}
+
+export global Icons {
+    out property <string> power: "M12 3 L12 12 M17.7 6.3 A8 8 0 1 1 6.3 6.3";
+    out property <string> servers: "M6 4 L18 4 A2 2 0 0 1 20 6 L20 8 A2 2 0 0 1 18 10 L6 10 A2 2 0 0 1 4 8 L4 6 A2 2 0 0 1 6 4 Z M6 14 L18 14 A2 2 0 0 1 20 16 L20 18 A2 2 0 0 1 18 20 L6 20 A2 2 0 0 1 4 18 L4 16 A2 2 0 0 1 6 14 Z";
+    out property <string> rules: "M4 7 L14 7 M4 12 L20 12 M4 17 L11 17";
+    out property <string> gear: "M12 9 A3 3 0 1 0 12 15 A3 3 0 1 0 12 9 Z M12 2 L12 5 M12 19 L12 22 M4.9 4.9 L7 7 M17 17 L19.1 19.1 M2 12 L5 12 M19 12 L22 12 M4.9 19.1 L7 17 M17 7 L19.1 4.9";
+    out property <string> plus: "M12 5 L12 19 M5 12 L19 12";
+    out property <string> star: "M12 3.5 L14.5 9 L20.5 9.6 L16 13.6 L17.3 19.5 L12 16.5 L6.7 19.5 L8 13.6 L3.5 9.6 L9.5 9 Z";
+    out property <string> cloud: "M7.5 18 L17 18 A4 4 0 0 0 17.6 10.1 A6 6 0 0 0 6.2 9.6 A4.2 4.2 0 0 0 7.5 18 Z";
+    out property <string> lan: "M4 11 L12 4 L20 11 M6 9.5 L6 20 L18 20 L18 9.5 M10 20 L10 14 L14 14 L14 20";
+    out property <string> dns: "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 7.5 A4.5 4.5 0 1 0 12 16.5 A4.5 4.5 0 1 0 12 7.5 Z";
+    out property <string> exit: "M10 5 L5 5 L5 19 L10 19 M14 8 L18 12 L14 16 M18 12 L9 12";
+    out property <string> download: "M12 4 L12 15 M7 10.5 L12 15.5 L17 10.5 M5 19.5 L19 19.5";
+    out property <string> arrow: "M5 12 L19 12 M13 6 L19 12 L13 18";
+    out property <string> shield: "M12 3 L19 6 L19 11 Q19 17.5 12 21 Q5 17.5 5 11 L5 6 Z";
+    out property <string> lock: "M5 10 H19 V21 H5 Z M8 10 V7 A4 4 0 0 1 16 7 V10 M12 14 V17";
+    out property <string> block: "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M5.6 5.6 L18.4 18.4";
+    out property <string> bolt: "M13 2 L4 14 L11 14 L10 22 L19 10 L12 10 Z";
+    out property <string> search: "M11 4 A7 7 0 1 0 11 18 A7 7 0 1 0 11 4 Z M20 20 L16.5 16.5";
+    out property <string> right: "M9 6 L15 12 L9 18";
+    out property <string> left: "M15 6 L9 12 L15 18";
+    out property <string> down: "M6 9 L12 15 L18 9";
+    out property <string> refresh: "M20 12 A8 8 0 1 1 17.7 6.3 M20 4 L20 9 L15 9";
+    out property <string> close: "M6 6 L18 18 M18 6 L6 18";
+    out property <string> edit: "M4 20 L8 20 L19 9 L15 5 L4 16 Z M13 7 L17 11";
+    out property <string> trash: "M4 7 L20 7 M9 7 L9 4 L15 4 L15 7 M6 7 L7 20 L17 20 L18 7";
+    out property <string> copy: "M9 9 L20 9 L20 20 L9 20 Z M15 9 L15 4 L4 4 L4 15 L9 15";
+    out property <string> more: "M11.4 5 A0.6 0.6 0 1 0 12.6 5 A0.6 0.6 0 1 0 11.4 5 Z M11.4 12 A0.6 0.6 0 1 0 12.6 12 A0.6 0.6 0 1 0 11.4 12 Z M11.4 19 A0.6 0.6 0 1 0 12.6 19 A0.6 0.6 0 1 0 11.4 19 Z";
+    out property <string> app: "M4 5 L20 5 L20 19 L4 19 Z M4 9 L20 9";
+    out property <string> layers: "M12 3.5 L20.5 8 L12 12.5 L3.5 8 Z M3.5 12 L12 16.5 L20.5 12 M3.5 16 L12 20.5 L20.5 16";
+    out property <string> check: "M5 12.5 L10 17.5 L19 7";
+    out property <string> info: "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 11 L12 16.5 M11.6 7.6 A0.4 0.4 0 1 0 12.4 7.6 A0.4 0.4 0 1 0 11.6 7.6 Z";
+    out property <string> globe: "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M3 12 L21 12 M12 3 C16 7 16 17 12 21 M12 3 C8 7 8 17 12 21";
+    out property <string> net: "M3 15 L9 15 L9 20 L3 20 Z M15 15 L21 15 L21 20 L15 20 Z M9 4 L15 4 L15 9 L9 9 Z M12 9 L12 12 M6 15 L6 12 L18 12 L18 15";
+    out property <string> alert: "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 7 L12 13 M11.5 17 A0.5 0.5 0 1 0 12.5 17 A0.5 0.5 0 1 0 11.5 17 Z";
+    out property <string> clip: "M9 3 L15 3 L15 6 L9 6 Z M8 4.5 L5 4.5 L5 21 L19 21 L19 4.5 L16 4.5";
+    out property <string> log: "M5 4 L19 4 L19 20 L5 20 Z M8 9 L16 9 M8 13 L16 13 M8 17 L13 17";
+    out property <string> folder: "M3 6 L9 6 L11 8 L21 8 L21 19 L3 19 Z";
+    out property <string> minimize: "M6 17.5 L18 17.5";
+    out property <string> dash: "M7.5 12 L16.5 12";
+    out property <string> cross-small: "M8.5 8.5 L15.5 15.5 M15.5 8.5 L8.5 15.5"; // по нижнему краю крестика, как в Windows
+    out property <string> monitor: "M4 5 L20 5 L20 16 L4 16 Z M8 20 L16 20 M12 16 L12 20 M10 8.5 L13 10.5 L10 12.5";
+    out property <string> gamepad: "M7.5 7.5 L16.5 7.5 A4.5 4.5 0 0 1 21 12 L21 14.5 A3 3 0 0 1 15.8 16.4 L14.6 15 L9.4 15 L8.2 16.4 A3 3 0 0 1 3 14.5 L3 12 A4.5 4.5 0 0 1 7.5 7.5 Z M7.5 10 L7.5 13 M6 11.5 L9 11.5 M15.5 10.8 L15.5 10.9 M17.3 12.5 L17.3 12.6";
+    out property <string> file: "M6 3 L14 3 L19 8 L19 21 L6 21 Z M14 3 L14 8 L19 8";
+}
+
+// =====================================================================
+// Мелкие компоненты
+// =====================================================================
+
+/// Всплывающая подсказка: одна на всё окно, рисуется поверх (см. конец AppWindow).
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+}
+
+export component Icon inherits Path {
+    in property <color> tint: Theme.muted;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: tint;
+    stroke-width: 2px;
+    fill: transparent;
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> accent: false;
+    in property <bool> danger: false;
+    in property <color> tint: Theme.muted;
+    in property <color> hover-tint: Theme.text;
+    in property <length> size: 32px;
+    in property <bool> available: true;
+    in property <color> resting-background: Theme.card;
+    in property <color> hover-background: Theme.card2;
+    callback clicked();
+    width: size;
+    height: size;
+    border-radius: 9px;
+    background: danger ? (ta.has-hover ? #f07b70 : Theme.bad)
+        : accent ? (ta.has-hover ? #53dfc7 : Theme.accent) : (ta.has-hover ? root.hover-background : root.resting-background);
+    animate background { duration: 120ms; }
+    ta := TouchArea {
+        enabled: root.available;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        width: 16px;
+        height: 16px;
+        commands: root.icon;
+        tint: root.accent ? Theme.bg : root.danger ? white : (ta.has-hover ? root.hover-tint : root.tint);
+    }
+}
+
+// Иконка без фона (в строках)
+export component GhostIcon inherits Rectangle {
+    in property <string> icon;
+    in property <color> tint: Theme.dim;
+    in property <color> hover-tint: Theme.text;
+    callback clicked();
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: ta.has-hover ? #ffffff10 : transparent;
+    animate background { duration: 120ms; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Icon {
+        width: 15px;
+        height: 15px;
+        commands: root.icon;
+        tint: ta.has-hover ? root.hover-tint : root.tint;
+    }
+}
+
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <color> on-color: Theme.accent;
+    in property <length> h: 20px;
+    callback toggled(bool);
+    width: h * 1.75;
+    height: h;
+    border-radius: h / 2;
+    background: on ? on-color : #3a414d;
+    animate background { duration: 150ms; }
+    Rectangle {
+        width: root.h - 4px;
+        height: root.h - 4px;
+        y: 2px;
+        x: root.on ? root.width - self.width - 2px : 2px;
+        border-radius: self.height / 2;
+        background: white;
+        animate x { duration: 150ms; easing: ease-out; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(!root.on); }
+    }
+}
+
+export component Segmented inherits Rectangle {
+    in property <[string]> items;
+    in property <int> current;
+    in property <bool> equal-widths: false;
+    callback changed(int);
+    height: 34px;
+    border-radius: 10px;
+    background: Theme.card;
+    HorizontalLayout {
+        padding: 3px;
+        for it[i] in root.items: Rectangle {
+            min-width: root.equal-widths ? 0px : seg-text.preferred-width;
+            preferred-width: root.equal-widths ? 0px : seg-text.preferred-width;
+            horizontal-stretch: 1;
+            border-radius: 8px;
+            background: i == root.current ? Theme.card2 : (sta.has-hover ? #ffffff08 : transparent);
+            animate background { duration: 120ms; }
+            seg-text := Text {
+                text: it;
+                color: i == root.current ? Theme.text : Theme.muted;
+                font-size: 12.5px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.changed(i); }
+            }
+        }
+    }
+}
+
+export component Section inherits Text {
+    color: Theme.dim;
+    font-size: 11px;
+    letter-spacing: 0.6px;
+}
+
+/// Кружок «i»: наведение (или нажатие) показывает подсказку.
+export component InfoDot inherits Rectangle {
+    in property <string> tip;
+    width: 18px;
+    height: 18px;
+    Icon {
+        width: 14px;
+        height: 14px;
+        stroke-width: 1.8px;
+        commands: Icons.info;
+        tint: ita.has-hover || Tip.text == root.tip ? Theme.text : Theme.dim;
+    }
+    ita := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if self.has-hover {
+                Tip.text = root.tip;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y + root.height;
+            } else if Tip.text == root.tip {
+                Tip.text = "";
+            }
+        }
+        clicked => {
+            if Tip.text == root.tip {
+                Tip.text = "";
+            } else {
+                Tip.text = root.tip;
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y + root.height;
+            }
+        }
+    }
+}
+
+/// Заголовок раздела с необязательной подсказкой «i».
+export component PropertyHeading inherits Rectangle {
+    in property<string> text;
+    in property<string> tip;
+    height:22px;
+    Rectangle{x:0;width:3px;height:14px;border-radius:1.5px;background:Theme.accent;}
+    Text {
+        x:11px;width:parent.width - (root.tip=="" ? 11px : 33px);
+        text:root.text;font-size:14px;font-weight:600;color:Theme.text;
+        vertical-alignment:center;overflow:elide;
+    }
+    if root.tip!="":InfoDot{x:parent.width - 18px;tip:root.tip;}
+}
+
+export component SectionHead inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> tip;
+    spacing: 4px;
+    alignment: start;
+    VerticalLayout {
+        alignment: center;
+        Section { text: root.text; }
+    }
+    if root.tip != "": InfoDot { tip: root.tip; }
+}
+
+/// Маленькая плашка с текстом (итоги сессии и т. п.).
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: 10.5px;
+    /// Цвет метки («» по умолчанию — серая).
+    in property <color> tint: transparent;
+    height: self.font-size + 8px;
+    width: ct.preferred-width + 14px;
+    border-radius: 6px;
+    background: root.tint == transparent ? #ffffff14 : root.tint.with-alpha(0.14);
+    ct := Text { text: root.text; font-size: root.font-size; font-weight: 600; color: root.tint == transparent ? Theme.text : root.tint; }
+}
+
+/// Плашка-метка со стрелкой (сервер, стратегия): нажатие открывает выбор.
+/// Подсветка при наведении — только вокруг самой плашки.
+export component TagButton inherits Rectangle {
+    in property <string> text;
+    /// Без плашки — просто текст (например, «Выбрать сервер»).
+    in property <bool> plain: false;
+    callback clicked();
+    height: 28px;
+    width: hl.preferred-width;
+    border-radius: 8px;
+    background: tba.has-hover ? #ffffff10 : transparent;
+    animate background { duration: 120ms; }
+    tba := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    hl := HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 2px;
+        spacing: 2px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 20px;
+                width: min(tt.preferred-width + (root.plain ? 0px : 14px), 120px);
+                border-radius: 6px;
+                background: root.plain ? transparent : #ffffff14;
+                tt := Text {
+                    width: min(self.preferred-width, parent.width - (root.plain ? 0px : 14px));
+                    text: root.text;
+                    font-size: root.plain ? 12.5px : 11.5px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+            }
+        }
+        VerticalLayout { alignment: center; Icon { width: 13px; height: 13px; commands: Icons.right; tint: tba.has-hover ? Theme.text : Theme.muted; } }
+    }
+}
+
+
+/// Круглый переключатель выбора (как radio).
+export component Radio inherits Rectangle {
+    in property <bool> on;
+    in property <color> tint: Theme.accent;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: on ? root.tint : #4a515e;
+    background: transparent;
+    animate border-color { duration: 120ms; }
+    Rectangle {
+        width: root.on ? 8px : 0px;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.tint;
+        animate width { duration: 120ms; easing: ease-out; }
+    }
+}
+
+/// Строка настроек в новом стиле: цветной значок, название, подпись, справа — @children.
+/// first/last — для скруглений подсветки и разделителя в карточке.
+export component IRow inherits Rectangle {
+    in property<image> picture;
+    in property <string> icon;
+    in property <color> tint: Theme.muted;
+    in property <string> title;
+    in property <color> title-color: Theme.text;
+    in property <string> subtitle;
+    in property <color> subtitle-color: Theme.dim;
+    in property <bool> clickable: false;
+    out property <bool> hovered: ita.has-hover;
+    /// Подсказка «i» рядом с названием.
+    in property <string> tip;
+    in property <bool> first: false;
+    in property <bool> last: false;
+    callback clicked();
+    min-height: 52px;
+    background: root.clickable && ita.has-hover ? #20252e : transparent;
+    animate background { duration: 120ms; }
+    border-top-left-radius: root.first ? 12px : 0px;
+    border-top-right-radius: root.first ? 12px : 0px;
+    border-bottom-left-radius: root.last ? 12px : 0px;
+    border-bottom-right-radius: root.last ? 12px : 0px;
+    if !root.first: Rectangle { y: 0; x: root.icon == "" ? 12px : 50px; width: parent.width - self.x; height: 1px; background: #222731; }
+    ita := TouchArea {
+        enabled: root.clickable;
+        mouse-cursor: root.clickable ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 10px;
+        if root.picture.width > 0: VerticalLayout {
+            alignment: center;
+            Image {source:root.picture;width:28px;height:28px;image-fit:contain;}
+        }
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 8px;
+                background: root.tint.with-alpha(0.14);
+                Icon { width: 14px; height: 14px; commands: root.icon; tint: root.tint; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            if root.tip == "": Text { text: root.title; color: root.title-color; font-size: 13px; overflow: elide; }
+            if root.tip != "": HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                Text { text: root.title; color: root.title-color; font-size: 13px; overflow: elide; vertical-alignment: center; }
+                InfoDot { tip: root.tip; }
+            }
+            if root.subtitle != "": Text { text: root.subtitle; color: root.subtitle-color; font-size: 10.5px; overflow: elide; }
+        }
+        @children
+    }
+}
+
+/// «›» справа в строке.
+export component Chevron inherits VerticalLayout {
+    alignment: center;
+    Icon { width: 15px; height: 15px; commands: Icons.right; tint: Theme.dim; }
+}
+
+/// Ctrl+C/V/X/A в русской раскладке: Slint узнаёт сочетания по букве ("c"),
+/// а в ЙЦУКЕН та же клавиша даёт "с" — без этого копирование не работает.
+export global RuKeys {
+    /// 0 — не наше, 1 копировать, 2 выделить всё, 3 вставить, 4 вырезать.
+    public pure function action(e: KeyEvent) -> int {
+        if (!e.modifiers.control || e.modifiers.alt) { return 0; }
+        if (e.text == "с" || e.text == "С") { return 1; }
+        if (e.text == "ф" || e.text == "Ф") { return 2; }
+        if (e.text == "м" || e.text == "М") { return 3; }
+        if (e.text == "ч" || e.text == "Ч") { return 4; }
+        return 0;
+    }
+}
+
+/// Однострочное поле ввода в стиле приложения (вместо системного поля из std-widgets).
+/// inset — поле внутри карточки: фон темнее карточки.
+export component Field inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder-text;
+    in property <bool> inset: false;
+    callback edited(string);
+    callback accepted(string);
+    forward-focus: ti;
+    public function select-all() { ti.select-all(); }
+    height: 36px;
+    min-width: 60px;
+    horizontal-stretch: 1;
+    border-radius: 10px;
+    background: root.inset ? Theme.bg : Theme.card;
+    border-width: 1px;
+    border-color: ti.has-focus ? #28ceb399 : fta.has-hover ? #ffffff14 : transparent;
+    animate border-color { duration: 120ms; }
+    fta := TouchArea { mouse-cursor: MouseCursor.text; clicked => { ti.focus(); } }
+    ContextMenuArea {
+        Menu {
+            MenuItem { title: "Вырезать"; activated => { ti.cut(); } }
+            MenuItem { title: "Копировать"; activated => { ti.copy(); } }
+            MenuItem { title: "Вставить"; activated => { ti.paste(); } }
+            MenuItem { title: "Выделить всё"; activated => { ti.select-all(); } }
+        }
+        Rectangle {
+            x: 12px;
+            width: parent.width - 24px;
+            clip: true;
+            if root.text == "" && root.placeholder-text != "": Text {
+                width: 100%;
+                text: root.placeholder-text;
+                color: Theme.dim;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            FocusScope {
+            capture-key-pressed(e) => {
+                    let a = RuKeys.action(e);
+                    if (a == 1) { ti.copy(); return accept; }
+                    if (a == 2) { ti.select-all(); return accept; }
+                    if (a == 3 && !false) { ti.paste(); return accept; }
+                    if (a == 4 && !false) { ti.cut(); return accept; }
+                    return reject;
+                }
+            ti := TextInput {
+                text <=> root.text;
+                single-line: true;
+                color: Theme.text;
+                font-size: 13px;
+                vertical-alignment: center;
+                selection-background-color: #28ceb366;
+                selection-foreground-color: Theme.text;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+            }
+        }
+    }
+}
+
+/// Многострочное поле (вставка ссылок, журнал) в том же стиле.
+export component Area inherits Rectangle {
+    in-out property <string> text;
+    in property <bool> read-only: false;
+    in property <length> font-size: 12px;
+    forward-focus: ti;
+    border-radius: 12px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: ti.has-focus && !root.read-only ? #28ceb399 : transparent;
+    animate border-color { duration: 120ms; }
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { ti.focus(); } }
+    ContextMenuArea {
+        Menu {
+            if !root.read-only: MenuItem { title: "Вырезать"; activated => { ti.cut(); } }
+            MenuItem { title: "Копировать"; activated => { ti.copy(); } }
+            if !root.read-only: MenuItem { title: "Вставить"; activated => { ti.paste(); } }
+            MenuItem { title: "Выделить всё"; activated => { ti.select-all(); } }
+        }
+        fl := Flickable {
+            x: 12px;
+            y: 10px;
+            width: parent.width - 24px;
+            height: parent.height - 20px;
+            content-height: max(ti.preferred-height, self.height);
+            // мышью — выделять текст, а не тащить страницу; прокрутка — колесом
+            mouse-drag-pan-enabled: false;
+            FocusScope {
+            height: max(ti.preferred-height, fl.height);
+            capture-key-pressed(e) => {
+                    let a = RuKeys.action(e);
+                    if (a == 1) { ti.copy(); return accept; }
+                    if (a == 2) { ti.select-all(); return accept; }
+                    if (a == 3 && !root.read-only) { ti.paste(); return accept; }
+                    if (a == 4 && !root.read-only) { ti.cut(); return accept; }
+                    return reject;
+                }
+            ti := TextInput {
+                width: fl.width;
+                text <=> root.text;
+                read-only: root.read-only;
+                single-line: false;
+                wrap: word-wrap;
+                color: Theme.text;
+                font-size: root.font-size;
+                selection-background-color: #28ceb366;
+                selection-foreground-color: Theme.text;
+            }
+            }
+        }
+    }
+}
+
+/// Раздел настроек: заголовок, карточка и подсказка стоят плотно друг к другу.
+export component Group inherits VerticalLayout {
+    spacing: 6px;
+}
+
+/// Подсказка под карточкой — везде одинаковая, выровнена по заголовку раздела.
+export component Hint inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> bad: false;
+    Text {
+        text: root.text;
+        color: root.bad ? Theme.bad : Theme.dim;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+}
+
+export component CornerMasks inherits Rectangle {
+    in property <float> r: 14;
+    in property <color> bg: Theme.bg;
+    // ↖
+    Path { x: 0; y: 0; width: root.r * 1px; height: root.r * 1px; viewbox-width: root.r; viewbox-height: root.r; fill: root.bg; stroke-width: 0px;
+        commands: "M 0 0 L " + root.r + " 0 A " + root.r + " " + root.r + " 0 0 0 0 " + root.r + " Z"; }
+    // ↗
+    Path { x: root.width - root.r * 1px; y: 0; width: root.r * 1px; height: root.r * 1px; viewbox-width: root.r; viewbox-height: root.r; fill: root.bg; stroke-width: 0px;
+        commands: "M 0 0 L " + root.r + " 0 L " + root.r + " " + root.r + " A " + root.r + " " + root.r + " 0 0 0 0 0 Z"; }
+    // ↙
+    Path { x: 0; y: root.height - root.r * 1px; width: root.r * 1px; height: root.r * 1px; viewbox-width: root.r; viewbox-height: root.r; fill: root.bg; stroke-width: 0px;
+        commands: "M 0 0 A " + root.r + " " + root.r + " 0 0 0 " + root.r + " " + root.r + " L 0 " + root.r + " Z"; }
+    // ↘
+    Path { x: root.width - root.r * 1px; y: root.height - root.r * 1px; width: root.r * 1px; height: root.r * 1px; viewbox-width: root.r; viewbox-height: root.r; fill: root.bg; stroke-width: 0px;
+        commands: "M " + root.r + " 0 L " + root.r + " " + root.r + " L 0 " + root.r + " A " + root.r + " " + root.r + " 0 0 0 " + root.r + " 0 Z"; }
+}
+
+export component Card inherits Rectangle {
+    border-radius: 12px;
+    background: Theme.card;
+}
+
+export component Button2 inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> primary: false;
+    in property <bool> available: true;
+    /// Кнопка лежит на карточке — фон светлее, иначе сливается.
+    in property <bool> raised: false;
+    callback clicked();
+    height: raised ? 30px : 36px;
+    border-radius: raised ? 8px : 10px;
+    background: !available ? Theme.card2 : primary ? (bta.has-hover ? #53dfc7 : Theme.accent)
+        : raised ? (bta.has-hover ? #323946 : Theme.card2)
+        : (bta.has-hover ? Theme.card2 : Theme.card);
+    animate background { duration: 120ms; }
+    min-width: hl.min-width;
+    hl := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 14px;
+                height: 14px;
+                commands: root.icon;
+                tint: !root.available ? Theme.dim : root.primary ? Theme.bg : Theme.text;
+            }
+        }
+        Text {
+            text: root.text;
+            color: !root.available ? Theme.dim : root.primary ? Theme.bg : Theme.text;
+            font-size: 13px;
+            font-weight: root.primary ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+    bta := TouchArea {
+        enabled: root.available;
+        mouse-cursor: root.available ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+
+export component PickerPanel inherits Rectangle {
+    in property <bool> compact: false;
+    in property <string> title;
+    in property <string> icon;
+    in property <string> search-placeholder;
+    in property <string> browse-text;
+    in property <bool> browse-pending: false;
+    callback search(string);
+    callback browse();
+    callback close();
+    background: #000000a0;
+    opacity: 0;
+    init => { self.opacity = 1; }
+    animate opacity { duration: 160ms; }
+    TouchArea { clicked => { root.close(); } }
+    Rectangle {
+        x: 16px;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - 32px;
+        height: min(root.compact ? panel-content.preferred-height : 540px, parent.height - 96px);
+        border-radius: 16px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        TouchArea {}
+        panel-content := VerticalLayout {
+            padding: 14px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                if root.icon != "": VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 8px;
+                        background: #28ceb322;
+                        Icon { width: 16px; height: 16px; commands: root.icon; tint: Theme.accent; }
+                    }
+                }
+                Text {
+                    text: root.title;
+                    font-size: 16px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton { icon: Icons.close; size: 30px; clicked => { root.close(); } }
+                }
+            }
+            if root.search-placeholder != "": Field {
+                inset: true;
+                placeholder-text: root.search-placeholder;
+                edited(t) => { root.search(t); }
+            }
+            if root.browse-text != "": Button2 {
+                text: root.browse-text;
+                icon: Icons.folder;
+                available: !root.browse-pending;
+                horizontal-stretch: 1;
+                clicked => { root.browse(); }
+            }
+            @children
+        }
+    }
+}
+
+export component ThinScrollThumb inherits Rectangle {
+    in property <length> view-height;
+    in property <length> content-height;
+    in property <length> content-y;
+    in property <length> right-edge;
+    visible: root.content-height > root.view-height;
+    width: 3px;
+    x: root.right-edge - self.width - 4px;
+    border-radius: 1.5px;
+    background: #ffffff2a;
+    height: min(root.view-height, max(24px, root.view-height * root.view-height / max(1px, root.content-height)));
+    y: (root.view-height - self.height)
+        * min(max(0px, -root.content-y), max(0px, root.content-height - root.view-height))
+        / max(1px, root.content-height - root.view-height);
+}
+
+export component PickerScrollList inherits Rectangle {
+    in-out property<length> content-y <=> fl.content-y;
+    in property<length> thumb-offset:14px;
+    in property <length> spacing: 0px;
+    vertical-stretch: 1;
+    fl := Flickable {
+        x: 0px;
+        width: parent.width;
+        height: parent.height;
+        content-height: items.preferred-height;
+        items := VerticalLayout {
+            width: fl.width;
+            alignment: start;
+            spacing: root.spacing;
+            @children
+        }
+    }
+    ThinScrollThumb {
+        right-edge: parent.width + root.thumb-offset;
+        view-height: fl.height;
+        content-height: fl.content-height;
+        content-y: fl.content-y;
+    }
+}
+
+export component PickerOption inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> icon;
+    in property <string> action-icon;
+    in property <bool> selected;
+    callback clicked();
+    height: 50px;
+    Rectangle {
+        height: parent.height - 4px;
+        border-radius: 9px;
+        background: root.selected ? #28ceb31c : pick.has-hover ? Theme.card2 : Theme.card;
+        animate background { duration: 120ms; }
+        HorizontalLayout {
+            padding-left: 9px;
+            padding-right: 9px;
+            spacing: 9px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 8px;
+                    background: root.selected ? #28ceb326 : Theme.card2;
+                    Icon { width: 14px; height: 14px; commands: root.icon; tint: root.selected ? Theme.accent : Theme.muted; }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                spacing: 2px;
+                Text { text: root.title; color: Theme.text; font-size: 13px; overflow: elide; }
+                if root.subtitle != "": Text { text: root.subtitle; color: Theme.dim; font-size: 10.5px; overflow: elide; }
+            }
+            VerticalLayout {
+                alignment: center;
+                Icon {
+                    width: 15px;
+                    height: 15px;
+                    commands: root.selected ? Icons.check : root.action-icon;
+                    tint: root.selected ? Theme.accent : Theme.muted;
+                }
+            }
+        }
+        pick := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    }
+}
+
+export component Back inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 24px;
+    HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Icon { width: 16px; height: 16px; commands: Icons.left; tint: bta.has-hover ? Theme.text : Theme.muted; }
+        }
+        Text { text: root.text; color: bta.has-hover ? Theme.text : Theme.muted; font-size: 12.5px; vertical-alignment: center; }
+    }
+    bta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> danger: false;
+    callback clicked();
+    height: 34px;
+    border-radius: 7px;
+    background: mta.has-hover ? #ffffff10 : transparent;
+    animate background { duration: 120ms; }
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Icon { width: 15px; height: 15px; commands: root.icon; tint: root.danger ? Theme.bad : Theme.muted; }
+        }
+        Text { text: root.text; color: root.danger ? Theme.bad : Theme.text; font-size: 13px; vertical-alignment: center; }
+    }
+    mta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Кнопка окна — цветной кружок. При наведении темнеет и показывает значок.
+/// Ширина 22px (кружок 14 + по 4 с боков); область двух кнопок с отступом (48px)
+/// передаётся в рамку окна Windows (main.rs → win_frame).
+/// Кружок стоит в 8px от верхнего края — столько же, сколько от правого: ровно по углу окна.
+export component CaptionButton inherits Rectangle {
+    in property <string> icon;
+    in property <color> dot: Theme.accent;
+    callback clicked();
+    width: 22px;
+    cta := TouchArea { clicked => { root.clicked(); } }
+    Rectangle {
+        y: 8px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: cta.pressed ? root.dot.darker(35%) : cta.has-hover ? root.dot.darker(15%) : root.dot;
+        animate background { duration: 100ms; }
+        Icon {
+            width: 14px;
+            height: 14px;
+            stroke-width: 1.5px;
+            commands: root.icon;
+            tint: #000000a0;
+            opacity: cta.has-hover ? 1 : 0;
+            animate opacity { duration: 100ms; }
+        }
+    }
+}
+
+export component TabButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> active;
+    callback clicked();
+    VerticalLayout {
+        alignment: center;
+        spacing: 3px;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                width: 20px;
+                height: 20px;
+                commands: root.icon;
+                tint: root.active ? Theme.accent : (tta.has-hover ? Theme.muted : Theme.dim);
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 10.5px;
+            color: root.active ? Theme.accent : (tta.has-hover ? Theme.muted : Theme.dim);
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: root.active ? 18px : 0px;
+                height: 3px;
+                border-radius: 2px;
+                background: Theme.accent;
+                animate width { duration: 180ms; easing: ease-out; }
+            }
+        }
+    }
+    tta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Экран, который плавно появляется (прозрачность + небольшой сдвиг)
+export component Page inherits Rectangle {
+    property <float> t: 0;
+    init => { self.t = 1; }
+    animate t { duration: 200ms; easing: ease-out; }
+    opacity: t;
+    Rectangle {
+        y: (1 - root.t) * 12px;
+        width: parent.width;
+        height: parent.height;
+        @children
+    }
+}

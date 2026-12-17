@@ -1,0 +1,122 @@
+import { Theme, Icon, Icons, Switch, PickerScrollList, Button2, PropertyHeading } from "foxray.slint";
+
+component Line inherits Rectangle {
+    in property<string> label;
+    in property<string> icon;
+    in property<image> picture;
+    in property<string> value;
+    in property<bool> selected;
+    in property<bool> danger;
+    in property<bool> toggle;
+    in property<bool> on;
+    callback clicked();
+    height:picture.width>0 ? 46px : 34px;
+    border-radius:8px;
+    background: selected ? #153431 : hit.has-hover ? Theme.card2 : transparent;
+    animate background {duration:100ms;}
+    hit:=TouchArea {mouse-cursor:pointer;clicked=>{root.clicked();}}
+    HorizontalLayout {
+        padding-left:10px;padding-right:10px;spacing:9px;
+        if root.picture.width>0: Image {width:34px;source:root.picture;image-fit:contain;}
+        if root.icon!="": VerticalLayout {alignment:center;
+            Icon {width:16px;height:16px;commands:root.icon;tint:root.danger ? Theme.bad : Theme.accent;}
+        }
+        Text {text:root.label;color:root.danger ? Theme.bad : Theme.text;
+            vertical-alignment:center;horizontal-stretch:1;min-width:0px;overflow:elide;}
+        if root.value!="": Text {text:root.value;color:Theme.muted;font-size:12px;vertical-alignment:center;}
+        if root.toggle: VerticalLayout {alignment:center;Switch {h:17px;on:root.on;toggled(v)=>{root.clicked();}}}
+        if root.selected || root.value!="": VerticalLayout {alignment:center;
+            Icon {width:14px;height:14px;commands:root.selected ? Icons.check : Icons.right;tint:root.selected ? Theme.accent : Theme.muted;}
+        }
+    }
+}
+component Divider inherits Rectangle {height:9px;Rectangle{x:9px;width:parent.width - 18px;height:1px;background:Theme.line;}}
+export component TrayPanel inherits Window {
+    title:"Vively";no-frame:true;always-on-top:true;background:Theme.panel;
+    width:276px;height:364px;default-font-size:13px;
+    in property<image> avatar;
+    in property<string> model-name;
+    in property<[string]> saved-names;
+    in property<[image]> saved-images;
+    in property<int> current-model;
+    in property<bool> unsaved;
+    property<int> pending:-1;
+    changed panel => {root.pending = -1;}
+    in property<[int]> values;
+    in property<[bool]> flags;
+    in-out property<int> panel;
+    callback command(string,int);
+    property<[int]> sizes:[64,96,128,160,220,280,360,480,640,800];
+    property<[int]> levels:[1,2,3,5,8,12,20,30];
+    property<[string]> anchors:["Монитор","Активное окно","Выбранное окно","Свободно"];
+    property<[string]> corners:["Слева вверху","Справа вверху","Слева внизу","Справа внизу"];
+    property<[string]> labels:panel==1 ? anchors : panel==2 ? corners : [];
+    property<string> mic:"M9 5 A3 3 0 0 1 15 5 V11 A3 3 0 0 1 9 11 Z M5 10 V11 A7 7 0 0 0 19 11 V10 M12 18 V22";
+    forward-focus:keys;
+    keys:=FocusScope {
+        key-pressed(ev)=>{
+            if ev.text==Key.Escape {
+                if root.pending>=0 {root.pending = -1;} else if root.panel>0 {root.panel=0;} else {root.command("dismiss",0);}
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Rectangle {border-width:1px;border-radius:12px;border-color:Theme.line;}
+    if panel==0: VerticalLayout {
+        padding:8px;alignment:start;
+        Rectangle {
+            height:53px;border-radius:9px;background:header.has-hover ? Theme.card2 : Theme.card;
+            Image {x:9px;width:36px;height:42px;source:root.avatar;image-fit:contain;}
+            Text {x:54px;y:7px;height:20px;width:parent.width - 84px;text:"Смена модели";color:Theme.text;font-weight:600;}
+            Text {x:54px;y:28px;height:16px;width:parent.width - 84px;text:root.model-name;font-size:11px;color:Theme.muted;overflow:elide;}
+            Icon {x:parent.width - 25px;width:14px;height:14px;commands:Icons.right;}
+            header:=TouchArea {mouse-cursor:pointer;clicked=>{root.panel=3;}}
+        }
+        Rectangle {height:5px;}
+        Line {icon:Icons.layers;label:"Модель на экране";toggle:true;on:!root.flags[0];clicked=>{root.command("visible",0);}}
+        Line {icon:root.mic;label:"Микрофон";toggle:true;on:!root.flags[4];clicked=>{root.command("mute",0);}}
+        Divider {}
+        Line {icon:Icons.monitor;label:"Привязка";value:root.anchors[root.values[0]];clicked=>{root.panel=1;}}
+        Line {icon:Icons.app;label:"Угол";value:root.values[0]==3 ? "Не задан" : root.corners[root.values[3]];clicked=>{root.panel=2;}}
+        Line {icon:Icons.rules;label:"Размер";value:root.values[4]+" пкс";clicked=>{root.panel=4;}}
+        Line {icon:Icons.net;label:"Порог речи";value:root.values[11]+" %";clicked=>{root.panel=5;}}
+        Divider {}
+        Line {icon:Icons.app;label:"Открыть приложение";clicked=>{root.command("show",0);}}
+        Line {icon:Icons.power;label:"Выход";danger:true;clicked=>{root.command("exit",0);}}
+    }
+    if panel>0: VerticalLayout {
+        padding:8px;
+        Line {label:["","Привязка","Угол","Смена модели","Размер","Порог речи"][root.panel];icon:Icons.left;clicked=>{root.panel=0;}}
+        Divider {}
+        if root.panel==2 && root.values[0]==3: Text {
+            text:"Выбор угла привяжет модель к текущему монитору.";wrap:word-wrap;color:Theme.muted;height:46px;
+        }
+        if root.panel==3 && root.saved-names.length==0: Text {
+            text:"Сохраните первый набор в разделе «Модель → Авто → Мои модели».";wrap:word-wrap;color:Theme.muted;height:62px;
+        }
+        if root.pending>=0: VerticalLayout {
+            spacing:10px;alignment:start;
+            PropertyHeading {text:root.saved-names[root.pending];}
+            Text {text:"Текущие кадры не сохранены в библиотеке. Заменить их?";color:Theme.muted;wrap:word-wrap;}
+            Button2 {text:"Переключить";primary:true;clicked=>{root.command("select-model",root.pending);}}
+            Button2 {text:"Отмена";clicked=>{root.pending = -1;}}
+        }
+        if root.pending<0: PickerScrollList {
+            for name[i] in (root.panel==3 ? root.saved-names : []): Line {
+                label:name;picture:root.saved-images[i];selected:root.current-model==i;
+                clicked=>{
+                    if root.unsaved {root.pending=i;} else {root.command("select-model",i);}
+                }
+            }
+            for item[i] in root.labels: Line {
+                label:item;selected:root.panel==1 ? root.values[0]==i : root.values[0]!=3 && root.values[3]==i;
+                clicked=>{root.command(root.panel==1 ? "anchor" : "corner",i);}
+            }
+            for n in (root.panel==4 ? root.sizes : root.panel==5 ? root.levels : []): Line {
+                label:n+(root.panel==4 ? " пкс" : " %");selected:n==root.values[root.panel==4 ? 4 : 11];
+                clicked=>{root.command(root.panel==4 ? "size" : "threshold",n);}
+            }
+        }
+    }
+}

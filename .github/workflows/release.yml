@@ -1,0 +1,64 @@
+name: Build and release Vively
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            binary: target/release/Vively.exe
+          - os: ubuntu-22.04
+            platform: linux
+            binary: target/release/Vively
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libfontconfig1-dev xvfb xauth
+      - run: rustup default stable
+      - run: cargo build --release --locked --bin Vively
+      - run: cargo test --release --locked --bin Vively
+      - name: X11 overlay
+        if: runner.os == 'Linux'
+        run: xvfb-run -a cargo test --release --locked --bin Vively -- x11_overlay_smoke --ignored
+      - name: Package release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python .github/package.py ${{ matrix.platform }} ${{ matrix.binary }} "$GITHUB_REF_NAME"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: ${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Publish completed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "Vively $GITHUB_REF_NAME"
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

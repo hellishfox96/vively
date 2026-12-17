@@ -1,0 +1,703 @@
+export { TrayPanel } from "tray.slint";
+import { ScrollView } from "std-widgets.slint";
+import { PropertyHeading, Tip } from "foxray.slint";
+import { Segmented, MenuRow, Theme, Icons, Icon, IconButton, Field, CaptionButton, TabButton, Button2, Switch, Page, IRow, Chevron, Card, Section, PickerPanel, PickerOption, PickerScrollList } from "foxray.slint";
+
+component Txt inherits Text {color:Theme.text;font-size:13px;vertical-alignment:center;overflow:elide;}
+component Range inherits Rectangle {
+    in property<string> label;
+    in property<int> value;
+    in property<int> low;
+    in property<int> high;
+    in property<string> unit;
+    callback change(int);
+    height:56px;
+    Txt{x:0;y:0;width:parent.width - 86px;height:24px;text:root.label;}
+    Txt{x:parent.width - 86px;y:0;width:86px;height:24px;text:root.value + " " + root.unit;color:Theme.accent;horizontal-alignment:right;}
+    Rectangle{x:7px;y:38px;width:parent.width - 14px;height:4px;border-radius:2px;background:Theme.line;
+        bar:=Rectangle{x:0;width:parent.width * (root.value - root.low) / (root.high - root.low);background:Theme.accent;border-radius:2px;}
+        Rectangle{x:bar.width - 7px;width:14px;height:14px;border-radius:7px;background:Theme.text;}
+    }
+    hit:=TouchArea{
+        y:23px;height:33px;
+        function update(){root.change(clamp(round((self.mouse-x - 7px) / (self.width - 14px) * (root.high - root.low)) + root.low,root.low,root.high));}
+        pointer-event(e)=>{if e.kind == PointerEventKind.down {self.update();}}
+        moved=>{if self.pressed {self.update();}}
+    }
+}
+component StudioLabel inherits Text {
+    font-size:12px;color:Theme.muted;vertical-alignment:center;height:20px;overflow:elide;
+}
+component DurationEdit inherits VerticalLayout {
+    in property<int> seconds;
+    callback set-time(int);
+    spacing:8px;
+    property<bool> minutes:root.seconds>=60 && mod(root.seconds,60)==0;
+    HorizontalLayout{height:36px;spacing:6px;
+        Button2{width:38px;text:"−";clicked=>{root.set-time(root.minutes ? max(60,root.seconds - 60) : max(1,root.seconds - 1));}}
+        Rectangle{background:Theme.card;border-radius:8px;
+            value:=TextInput{
+                single-line:true;input-type:number;color:Theme.text;horizontal-alignment:center;vertical-alignment:center;
+                text:root.minutes ? root.seconds/60 : root.seconds;
+                accepted=>{root.commit();}
+                changed has-focus=>{if !self.has-focus {root.commit();}}
+            }
+        }
+        Button2{width:38px;text:"+";clicked=>{root.set-time(min(3600,root.seconds + (root.minutes ? 60 : 1)));}}
+        Segmented{width:99px;items:["сек","мин"];current:root.minutes ? 1 : 0;equal-widths:true;changed(v)=>{root.minutes=v==1;value.text=root.minutes ? max(1,round(root.seconds/60)) : root.seconds;if root.minutes {root.commit();}}}
+    }
+    HorizontalLayout{height:30px;spacing:6px;
+        for v in [30,60,300]:Button2{raised:true;text:v==30 ? "30 сек" : (v/60)+" мин";primary:v==root.seconds;clicked=>{root.minutes=v>=60;value.text=root.minutes ? v/60 : v;root.set-time(v);}}
+    }
+    function commit(){
+        if value.text.is-float() {
+            value.text=clamp(round(value.text.to-float()),1,root.minutes ? 60 : 3600);
+            root.set-time(value.text.to-float()*(root.minutes ? 60 : 1));
+        } else {value.text=root.minutes ? root.seconds/60 : root.seconds;}
+    }
+    changed seconds=>{if mod(root.seconds,60)!=0 {root.minutes=false;} value.text=root.minutes ? root.seconds/60 : root.seconds;}
+}
+component FrameRow inherits Rectangle {
+    in property<string> name;
+    in property<string> sub;
+    in property<image> pic;
+    in property<bool> selected;
+    in property<bool> playing;
+    callback pick();
+    height:64px;border-radius:10px;
+    background:root.selected ? #153431 : touch.has-hover ? Theme.card2 : transparent;
+    if root.selected: Rectangle{x:0;y:17px;width:3px;height:30px;background:Theme.accent;border-radius:2px;}
+    if root.pic.width>0:Image{x:10px;y:7px;width:50px;height:50px;source:root.pic;image-fit:contain;}
+    if root.pic.width==0: Rectangle{x:13px;y:10px;width:44px;height:44px;border-radius:8px;background:Theme.card;
+        Icon{width:20px;height:20px;commands:Icons.layers;}}
+    Txt{x:70px;y:9px;height:23px;width:parent.width - 90px;text:root.name;font-weight:600;color:root.selected ? Theme.accent : Theme.text;}
+    StudioLabel{x:70px;y:32px;width:parent.width - 85px;text:root.sub;}
+    if root.playing: Rectangle{x:parent.width - 15px;width:6px;height:6px;border-radius:3px;background:Theme.accent;}
+    animate background{duration:120ms;}
+    touch:=TouchArea{mouse-cursor:pointer;clicked=>{root.pick();}}
+}
+component CanvasButton inherits Rectangle {
+    in property<string> text;
+    in property<bool> primary;
+    callback clicked();
+    height:34px;border-radius:8px;
+    background:primary ? (hit.has-hover ? #53dfc7 : Theme.accent) : (hit.has-hover ? #323946 : Theme.bg);
+    border-width:1px;border-color:primary ? Theme.accent : #3b424d;
+    Txt{text:root.text;horizontal-alignment:center;color:root.primary ? Theme.bg : Theme.text;font-weight:root.primary ? 600 : 400;}
+    hit:=TouchArea{mouse-cursor:pointer;clicked=>{root.clicked();}}
+}
+export component Studio inherits Window {
+    in property<bool> native-frame;
+    title:"Vively Studio";icon:root.logo;background:Theme.bg;default-font-size:13px;
+    min-width:850px;min-height:540px;preferred-width:1340px;preferred-height:760px;
+    in property<image> logo;
+    in property<image> preview;
+    in property<[image]> pictures;
+    in property<[string]> files;
+    in property<[int]> nums;
+    in property<[bool]> flags;
+    in property<[int]> effects;
+    in property<[string]> labels;
+    in property<[string]> subtitles;
+    in property<bool> active;
+    in property<bool> pinned;
+    in property<string> status;
+    in property<string> trained;
+    in property<int> next-vowel:5;
+    in property<int> recording:-1;
+    in property<int> current;
+    in property<int> dx;
+    in property<int> dy;
+    in property<int> percent:100;
+    in-out property<int> selected:0;
+    in-out property<int> slot:-1;
+    in-out property<int> tab:0;
+    in-out property<bool> saving;
+    in property<[string]> saved-names;
+    in property<[image]> saved-images;
+    property<int> replace-index:-1;
+    property<bool> show-library:saving && saved-names.length>0;
+    changed saving=>{root.replace-index=-1;}
+    in-out property<bool> removing;
+    in-out property<bool> renaming;
+    in-out property<string> draft;
+    property<bool> custom:selected>=15;
+    property<bool> lips:tab==2;
+    property<int> mode:nums[5];
+    property<[string]> modes:["Отключено","По громкости","Гласные β","HeadAudio"];
+    in-out property<bool> mode-open;
+    property<length> menu-y;
+    property<[int]> levels:[8,7,6,9,5];
+    property<[string]> openings:["Едва открыт","Приоткрыт","Наполовину","Широко","Максимум"];
+    function title-for(id:int)->string {
+        return root.mode==1 && id>=5 && id<=9 ? root.openings[[4,2,1,0,3][id - 5]] : root.labels[id];
+    }
+    property<bool> quiet:selected==4 || (custom && effects[2]==1);
+    property<bool> volume:selected==3 || (custom && effects[2]==0);
+    property<bool> grid:true;
+    property<int> zoom:80;
+    property<length> leftw:clamp(root.width*0.23,208px,285px);
+    property<length> rightw:clamp(root.width*0.28,282px,340px);
+    property<int> target-vowel:recording>=5 ? recording : slot>=5 && slot<=9 ? slot : next-vowel;
+    callback action(string,int);
+    Image{x:12px;y:10px;width:32px;height:32px;source:root.logo;image-fit:contain;}
+    Button2{x:52px;y:11px;width:152px;raised:true;primary:true;text:"Сохранить как…";icon:Icons.plus;clicked=>{root.draft="";root.saving=true;}}
+    StudioLabel{x:220px;y:0;height:52px;width:parent.width - 284px;text:root.status;}
+    HorizontalLayout{x:parent.width - 48px;y:0;width:44px;height:26px;
+        if !root.native-frame: CaptionButton{icon:Icons.dash;clicked=>{root.action("min",0);}}
+        if !root.native-frame: CaptionButton{icon:Icons.cross-small;dot:Theme.bad;clicked=>{root.action("close",0);}}
+    }
+    Rectangle{x:0;y:52px;width:root.leftw;height:root.height - 52px;background:Theme.panel;
+        VerticalLayout{padding:12px;spacing:12px;
+            Segmented{items:["Кадры","Lip Sync"];equal-widths:true;current:root.lips ? 1 : 0;
+                changed(i)=>{root.tab=i*2;root.action("pick",i==0 || root.mode==0 ? 0 : root.mode==1 ? 8 : 5);root.action("auto",0);}}
+            list:=PickerScrollList{thumb-offset:10px;
+                    for name[i] in root.labels:Rectangle{
+                        property<bool> visible-row:root.lips ? (root.mode==0 ? i<2 : (i>=5 && i<=9) || (i>=11 && i<=14 && root.mode==3)) : i<5 || i>=15;
+                        property<int> frame:root.lips && root.mode==1 && i>=5 && i<=9 ? root.levels[i - 5] : i;
+                        height:visible-row ? 67px : 0px;
+                        if visible-row: FrameRow{
+                            name:root.title-for(frame);sub:root.subtitles[frame];pic:root.pictures[frame];selected:root.selected==frame;playing:root.slot<0 && root.current==frame;
+                            pick=>{root.action("pick",frame);}
+                        }
+                    }
+            }
+            if !root.lips:Button2{text:"Добавить кадр";icon:Icons.plus;clicked=>{root.action("new",0);}}
+            if !root.lips:Button2{text:"Поверх всех кадров";icon:Icons.layers;primary:root.selected==10;clicked=>{root.action("pick",10);}}
+        }
+    }
+    Rectangle{x:root.leftw;y:52px;width:root.width - root.leftw - root.rightw;height:root.height - 52px;background:root.grid ? #13161c : Theme.card2;clip:true;
+        if root.grid:Rectangle{for row in ceil(parent.height/20px):Rectangle{x:0;y:row*20px;height:20px;
+            for col in ceil(parent.width/40px):Rectangle{x:col*40px + mod(row,2)*20px;width:20px;height:20px;background:#1b1f26;}
+        }}
+        Image{source:root.preview;image-fit:contain;width:(parent.width - 32px)*root.zoom*root.percent/10000;height:(parent.height - 104px)*root.zoom*root.percent/10000;
+            x:(parent.width - self.width)/2 + root.dx * 1px;y:(parent.height - self.height)/2 + root.dy * 1px;}
+        Rectangle{x:12px;y:12px;width:min(parent.width - 145px,195px);height:auto-preview.height;background:Theme.bg;border-radius:8px;
+            Txt{x:10px;width:parent.width - 20px;text:(root.slot<0 ? "Авто · " : "Кадр · ")+root.title-for(root.current);color:Theme.accent;font-size:12px;}}
+        auto-preview:=CanvasButton{x:parent.width - 112px;y:12px;width:100px;text:"Авто";primary:root.slot<0;clicked=>{root.action("auto",0);}}
+        HorizontalLayout{x:12px;y:parent.height - 46px;width:154px;height:34px;spacing:4px;
+            CanvasButton{width:38px;text:"−";clicked=>{root.zoom=max(50,root.zoom - 10);}}
+            Rectangle{background:Theme.bg;border-radius:8px;border-width:1px;border-color:#3b424d;Txt{text:root.zoom+" %";horizontal-alignment:center;}}
+            CanvasButton{width:38px;text:"+";clicked=>{root.zoom=min(200,root.zoom + 10);}}
+        }
+        CanvasButton{x:parent.width - 114px;y:parent.height - 46px;width:102px;text:root.grid ? "Фон · сетка" : "Фон · цвет";clicked=>{root.grid=!root.grid;}}
+    }
+    Rectangle{x:root.width - root.rightw;y:52px;width:root.rightw;height:root.height - 52px;background:Theme.panel;
+        props:=PickerScrollList{thumb-offset:0px;
+            VerticalLayout{alignment:start;padding:16px;spacing:root.custom ? 8px : 13px;
+                HorizontalLayout{height:28px;spacing:6px;
+                    Txt{text:root.lips ? "Синхронизация губ" : root.selected==10 ? "Свойства слоя" : "Свойства кадра";font-size:17px;font-weight:700;horizontal-stretch:1;min-width:0px;}
+                    if root.custom:IconButton{icon:Icons.edit;clicked=>{root.draft=root.labels[root.selected];root.renaming=true;}}
+                    if !root.lips && root.selected>=2:Switch{on:root.active;toggled(v)=>{root.action(root.selected==10 ? "decor" : "toggle",0);}}
+                }
+                if root.lips:VerticalLayout{spacing:6px;
+                    PropertyHeading{text:"Режим";tip:[
+                        "Для движения рта используются кадры «Тишина» и «Речь». Остальные реакции продолжают работать.",
+                        "Чем громче голос, тем шире открыт рот. Пять ступеней используют PNG гласных У, И, О, Э и А.",
+                        "Обучите минимум две гласные на своём голосе. Для каждой выберите кадр и нажмите «Обучить».",
+                        "HeadAudio распознаёт звуки без обучения. Кадры согласных можно не добавлять."
+                    ][root.mode];}
+                    Rectangle{
+                        height:36px;border-radius:9px;background:mode-hit.has-hover || root.mode-open ? Theme.card2 : Theme.card;
+                        Txt{x:12px;width:parent.width - 44px;text:root.modes[root.mode];}
+                        Icon{x:parent.width - 29px;width:16px;height:16px;commands:Icons.down;tint:Theme.muted;}
+                        mode-hit:=TouchArea{mouse-cursor:pointer;clicked=>{
+                            root.menu-y=self.absolute-position.y+self.height+4px;
+                            root.mode-open=true;
+                        }}
+                    }
+                }
+                if root.lips:Rectangle{height:1px;background:Theme.line;}
+                PropertyHeading{text:"Изображение";tip:root.selected==10 ? "Прозрачный PNG накладывается поверх всех кадров. Для очков или другого аксессуара используйте холст того же размера, что и у модели." : root.custom ? "Без собственного PNG реакция использует выбранный ниже кадр модели." : "";}
+                HorizontalLayout{height:52px;spacing:10px;
+                    Rectangle{width:54px;background:Theme.bg;border-radius:9px;
+                        if root.pictures[root.selected].width>0:Image{source:root.pictures[root.selected];width:46px;height:46px;image-fit:contain;}
+                        if root.pictures[root.selected].width==0:Icon{width:20px;height:20px;commands:Icons.layers;}}
+                    VerticalLayout{spacing:2px;
+                        StudioLabel{text:root.files[root.selected]!="" ? root.files[root.selected] : root.selected==4 ? "Для сна нужен PNG" : "Свой PNG не назначен";min-width:0px;}
+                        HorizontalLayout{height:30px;spacing:5px;
+                            Button2{raised:true;text:"Выбрать PNG";clicked=>{root.action("png",root.selected);}}
+                            IconButton{icon:Icons.refresh;clicked=>{root.action("reset",root.selected);}}
+                        }
+                    }
+                }
+                if root.custom && root.files[root.selected]=="":VerticalLayout{spacing:6px;
+                    Segmented{items:["Тишина","Речь","Крик"];current:root.effects[9]==3 ? 2 : root.effects[9];equal-widths:true;changed(i)=>{root.action("source",i==2 ? 3 : i);}}
+                }
+                if root.lips && root.mode!=0:VerticalLayout{spacing:10px;
+                    Rectangle{height:1px;background:Theme.line;}
+                    PropertyHeading{text:"Формат кадров";tip:root.flags[3] ? "Нарисуйте рот в нужном месте на прозрачном холсте того же размера, что и «Тишина». Он накладывается на неё без смещения." : "Каждый PNG звука содержит всю модель. Для отдельных PNG рта выберите «Только рот». Формат общий для всех звуков.";}
+                    Segmented{items:["Весь кадр","Только рот"];current:root.flags[3] ? 1 : 0;equal-widths:true;changed(i)=>{root.action("layered",i);}}
+                    if root.mode==2:Rectangle{height:1px;background:Theme.line;}
+                    if root.mode==2:PropertyHeading{text:"Обучение гласных";}
+                    if root.nums[5]==2:Button2{text:(root.recording>=5 ? "Слушаю «" : "Обучить «") + root.labels[root.target-vowel] + "»";primary:true;available:root.recording<0;clicked=>{root.action("learn",root.target-vowel);}}
+                    if root.nums[5]==2:StudioLabel{text:root.trained;}
+                }
+                if !root.lips && root.selected!=0 && root.selected!=10:Rectangle{height:1px;background:Theme.line;}
+                if root.custom:VerticalLayout{spacing:6px;
+                    PropertyHeading{text:"Условие активации";}
+                    HorizontalLayout{spacing:6px;for name[i] in ["Громкость","Тишина"]:Button2{raised:true;text:name;primary:root.effects[2]==i;clicked=>{root.action("trigger",i);}}}
+                    HorizontalLayout{spacing:6px;for name[i] in ["При речи","Вручную"]:Button2{raised:true;text:name;primary:root.effects[2]==i+2;clicked=>{root.action("trigger",i+2);}}}
+                }
+                if root.custom && root.effects[2]==3:Button2{text:root.pinned ? "Вернуть авто" : "Показать на экране";available:root.active;primary:true;clicked=>{root.action("pin",0);}}
+                if root.volume || root.selected==1:VerticalLayout{spacing:root.custom ? 0px : 7px;
+                    if !root.custom:PropertyHeading{text:"Реакция на голос";}
+                    Range{label:root.selected==1 ? "Порог речи" : root.custom ? "Порог громкости" : "Порог крика";unit:"%";low:root.selected==3 ? root.nums[0]+1 : 1;high:root.selected==1 ? 30 : 100;value:root.selected==1 ? root.nums[0] : root.effects[3];change(v)=>{root.action(root.selected==1 ? "talk" : root.custom ? "threshold" : "limit",v);}}
+                    Range{label:root.selected==1 ? "Закрытие рта" : "Возврат";unit:"мс";low:0;high:root.selected==1 ? 1200 : 1500;value:root.selected==1 ? root.effects[6] : root.effects[5];change(v)=>{root.action(root.selected==1 ? "speech-hold" : root.custom ? "delay" : "hold",v);}}
+                }
+                if root.quiet:VerticalLayout{spacing:8px;
+                    PropertyHeading{text:"Длительность тишины";}
+                    DurationEdit{seconds:root.effects[4];set-time(v)=>{root.action(root.custom ? "time" : "sleep",v);}}
+                }
+                if root.selected==2:VerticalLayout{spacing:7px;
+                    PropertyHeading{text:"Таймер моргания";}
+                    Range{label:"Интервал";unit:"с";low:1;high:20;value:root.effects[7];change(v)=>{root.action("blink-time",v);}}
+                    Range{label:"Длительность";unit:"мс";low:60;high:500;value:root.effects[8];change(v)=>{root.action("blink-length",v);}}
+                }
+                if !root.lips && root.selected!=10:Rectangle{height:1px;background:Theme.line;}
+                if !root.lips && root.selected!=10:VerticalLayout{spacing:root.custom ? 0px : 7px;
+                    PropertyHeading{text:"Движение";}
+                    if root.selected==1:HorizontalLayout{height:28px;
+                        Txt{text:"Тряска при речи";horizontal-stretch:1;}
+                        Switch{on:root.flags[4];toggled(v)=>{root.action("speech-shake",0);}}
+                    }
+                    if root.selected!=1 || root.flags[4]:Range{label:root.selected==1 ? "Амплитуда" : "Тряска";unit:"пкс";low:0;high:32;value:root.effects[0];change(v)=>{root.action("shake",v);}}
+                    if root.selected==1 && root.flags[4]:Range{label:"Скорость";unit:"Гц";low:1;high:20;value:root.effects[10];change(v)=>{root.action("speed",v);}}
+                    Range{label:"Масштаб";unit:"%";low:75;high:130;value:root.effects[1];change(v)=>{root.action("scale",v);}}
+                }
+                if root.custom:Button2{text:"Удалить кадр";clicked=>{root.removing=true;}}
+            }
+        }
+    }
+    if Tip.text!="" && !root.mode-open && !root.saving && !root.renaming && !root.removing: Rectangle{
+        width:root.rightw - 24px;height:help-text.preferred-height + 22px;
+        x:root.width - self.width - 12px;
+        y:Tip.y+self.height+14px<=root.height ? Tip.y+5px : Tip.y - self.height - 23px;
+        background:#1b3032;border-color:#30655e;border-width:1px;border-radius:10px;
+        Icon{x:10px;y:11px;width:16px;height:16px;commands:Icons.info;tint:Theme.accent;}
+        help-text:=Text{x:34px;y:11px;width:parent.width - 46px;wrap:word-wrap;font-size:12px;color:Theme.text;text:Tip.text;}
+    }
+    if root.mode-open && root.lips: Rectangle{
+        TouchArea{clicked=>{root.mode-open=false;}}
+        Rectangle{
+            x:root.width - root.rightw + 16px;y:root.menu-y;width:root.rightw - 32px;height:154px;
+            background:Theme.card2;border-radius:10px;border-width:1px;border-color:Theme.line;
+            VerticalLayout{padding:5px;
+                for title[i] in root.modes:Rectangle{
+                    height:36px;border-radius:7px;
+                    background:i==root.mode ? #153431 : hover.has-hover ? #ffffff12 : transparent;
+                    Txt{x:10px;width:parent.width - 20px;text:title;color:i==root.mode ? Theme.accent : Theme.text;}
+                    hover:=TouchArea{mouse-cursor:pointer;clicked=>{
+                        if i!=root.mode {root.action("lip",i);}
+                        root.mode-open=false;
+                    }}
+                }
+            }
+        }
+    }
+    if root.saving || root.renaming || root.removing: Rectangle{
+        background:#06080caa;
+        TouchArea{clicked=>{root.cancel();}}
+        Rectangle{width:380px;height:dialog.preferred-height;border-radius:14px;background:Theme.panel;border-width:1px;border-color:Theme.line;
+            TouchArea{}
+            dialog:=VerticalLayout{padding:16px;spacing:12px;
+                Txt{height:22px;text:root.removing ? "Удалить кадр?" : root.renaming ? "Название кадра" : "Сохранить в «Мои модели»";font-size:17px;font-weight:600;}
+                if !root.removing:Field{text <=> root.draft;placeholder-text:root.renaming ? "Имя кадра" : "Имя новой модели";
+                    edited(t)=>{root.replace-index=-1;}
+                    accepted(t)=>{if t!="" && root.replace-index<0 {root.submit();}}}
+                if root.removing:Txt{height:24px;text:root.labels[root.selected];}
+                if root.show-library:VerticalLayout{spacing:6px;
+                    StudioLabel{text:"Выберите модель для перезаписи";}
+                    PickerScrollList{height:min(4,root.saved-names.length)*48px;thumb-offset:11px;
+                        for name[i] in root.saved-names:Rectangle{
+                            height:48px;
+                            Rectangle{height:44px;border-radius:9px;
+                                background:root.replace-index==i ? #153431 : pick-model.has-hover ? Theme.card2 : Theme.card;
+                                Image{x:8px;width:34px;height:34px;image-fit:contain;source:root.saved-images[i];}
+                                Txt{x:52px;width:parent.width - 64px;text:name;color:root.replace-index==i ? Theme.accent : Theme.text;}
+                                if root.replace-index==i:Rectangle{x:0;width:3px;height:22px;border-radius:2px;background:Theme.accent;}
+                                pick-model:=TouchArea{mouse-cursor:pointer;clicked=>{
+                                    root.replace-index=root.replace-index==i ? -1 : i;
+                                    root.draft=root.replace-index<0 ? "" : name;
+                                }}
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout{height:36px;spacing:10px;
+                    Button2{text:"Отмена";clicked=>{root.cancel();}}
+                    Button2{text:root.removing ? "Удалить" : root.replace-index>=0 ? "Перезаписать" : "Сохранить";primary:true;available:root.removing || root.draft!="";clicked=>{root.submit();}}
+                }
+            }
+        }
+    }
+    public function reveal-frame(){
+        if root.selected>=15 {
+            list.content-y=clamp(list.content-y, -(root.selected - 10)*67px, min(0px,list.height - (root.selected - 9)*67px));
+        }
+    }
+    changed selected=>{
+        Tip.text="";
+        props.content-y=0px;
+        if root.selected==0 || root.selected==5 {list.content-y=0px;}
+    }
+    changed mode=>{Tip.text="";list.content-y=0px;}
+    changed tab=>{Tip.text="";list.content-y=0px;root.mode-open=false;}
+    function cancel(){root.saving=false;root.removing=false;root.renaming=false;}
+    function submit(){root.action(root.removing ? "delete" : root.renaming ? "rename" : root.replace-index>=0 ? "overwrite" : "save",root.replace-index);}
+}
+
+export component Placement inherits Window {
+    in property<bool> native-frame;
+    title:"Vively — размещение";icon:root.logo;in property<image> logo;always-on-top:true;width:330px;height:118px;background:Theme.bg;
+    callback finish(bool);
+    callback minimize();
+    HorizontalLayout {
+        y:0;height:26px; alignment:end; padding-right:4px;
+        if !root.native-frame: CaptionButton {icon:Icons.dash;clicked=>{root.minimize();}}
+        if !root.native-frame: CaptionButton {icon:Icons.cross-small;dot:#ec5f53;clicked=>{root.finish(false);}}
+    }
+    Txt {y:30px;height:26px;text:"Перетащите модельку мышью";horizontal-alignment:center;}
+    HorizontalLayout {y:68px;height:36px;padding-left:12px;padding-right:12px;spacing:8px;
+        Button2{width:149px;text:"Сохранить";primary:true;clicked=>{root.finish(true);}}
+        Button2{width:149px;text:"Отмена";clicked=>{root.finish(false);}}
+    }
+    Rectangle{border-width:1px;border-color:#2a2f38;}
+}
+
+component Sheet inherits Page {
+    in property<string> heading;
+    in property<bool> model-page;
+    in property<bool> enabled;
+    callback toggle();
+    sc := ScrollView {
+        VerticalLayout {
+            width: sc.visible-width;
+            alignment: start;
+            padding: 16px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            spacing: 12px;
+            HorizontalLayout {
+                height: 36px;
+                spacing: 8px;
+                Text { text: root.heading; font-size: 21px; font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                if root.model-page: Text {text:"На экране"; color:Theme.muted; vertical-alignment:center;}
+                if root.model-page: VerticalLayout {
+                    alignment:center;
+                    Switch {on: root.enabled; toggled(v) => {root.toggle();}}
+                }
+            }
+            @children
+        }
+    }
+}
+
+component Controls inherits Card {
+    VerticalLayout { padding: 12px; spacing: 6px; @children }
+}
+component Setting inherits IRow {
+    in property<bool> checked;
+    callback toggle();
+    clickable:true;
+    first:true;
+    last:true;
+    clicked=>{root.toggle();}
+    VerticalLayout { alignment:center; Switch {on:root.checked; toggled(v) => {root.toggle();}} }
+}
+export component App inherits Window {
+    in property<bool> native-frame;
+    title: "Vively"; icon:root.logo; in property<image> logo;
+    in property<image> settings-logo;
+    out property<int> frame-width:380;
+    in-out property<int> panel-height:760;
+    width:frame-width * 1px;
+    height:panel-height * 1px;
+    background:Theme.bg;
+    default-font-size:13px;
+    property<length> stage-height:clamp(root.height - 317px,195px,443px);
+    out property<float> preview-width:(root.width - 64px) / 1px;
+    out property<float> preview-height:(root.stage-height - 24px) / 1px;
+    in-out property<int> picker:-1;
+    property<[string]> options:picker==0 ? ["Монитор","Активное окно","Выбранное окно","Свободное положение"] :
+        picker==1 ? screens : picker==2 ? windows : picker==3 ? ["Верхний левый","Верхний правый","Нижний левый","Нижний правый"] : inputs;
+    property<[string]> titles:["Привязка","Монитор","Окно","Угол","Микрофон"];
+    property<[string]> glyphs:[Icons.layers,Icons.monitor,Icons.app,Icons.rules,"M9 5 A3 3 0 0 1 15 5 V11 A3 3 0 0 1 9 11 Z M5 10 V11 A7 7 0 0 0 19 11 V10 M12 18 V22"];
+    changed page => {root.picker = -1;}
+    in-out property<int> page;
+    in property<[image]> frames;
+    in property<image> preview;
+    in property<string> live;
+    in property<int> scale-percent:100;
+    in property<int> dx;
+    in property<int> dy;
+    in property<[int]> values;
+    in property<[bool]> flags;
+    in property<bool> streaming;
+    in property<string> stream-note;
+    in property<[string]> screens;
+    in property<[string]> windows;
+    in property<[string]> inputs;
+    in property<string> mic-status;
+    in property<float> level;
+    in property<string> notice;
+    callback change(string,int);
+    callback action(string);
+    in property<[string]> saved-names;
+    in property<[image]> saved-images;
+    in property<int> current-model:-1;
+    in property<bool> unsaved;
+    in-out property<bool> library-open;
+    in-out property<string> draft;
+    property<int> pending:-1;
+    in property<int> close-action;
+    in property<string> version;
+    in property<string> update-title:"Проверить обновления";
+    in property<string> update-note:"GitHub Releases";
+    in property<bool> update-busy;
+    changed library-open => {root.pending = -1;root.draft="";}
+    Rectangle {
+    background:Theme.bg;
+    VerticalLayout {
+        // ================= Своя полоса заголовка =================
+        Rectangle {
+            height: 26px;
+            // На Windows перемещением окна управляет WM_NCHITTEST.
+            HorizontalLayout {
+                alignment: end;
+                // 4px + 4px внутри кнопки = 8px от правого края, как и сверху.
+                padding-right: 4px;
+                if !root.native-frame: CaptionButton { icon: Icons.dash; dot: Theme.accent; clicked => { root.action("minimize"); } }
+                if !root.native-frame: CaptionButton { icon: Icons.cross-small; dot: #ec5f53; clicked => { root.action("hide"); } }
+            }
+        }
+
+        // ================= Содержимое вкладки =================
+        Rectangle {
+            vertical-stretch: 1;
+            if root.page==0: Sheet {
+                heading:"Модель";model-page:true;enabled:!root.flags[0];toggle=>{root.action("visible");}
+                    Rectangle{height:root.stage-height;clip:true;border-radius:13px;background:#13161c;
+                        for row in 28:Rectangle{x:0;y:row*16px;height:16px;
+                            for col in 12:Rectangle{x:col*32px + mod(row,2)*16px;width:16px;height:16px;background:#1b1f26;}
+                        }
+                        Image {
+                            source: root.preview;
+                            width: root.preview.width * 1phx * root.scale-percent / 100;
+                            height: root.preview.height * 1phx * root.scale-percent / 100;
+                            x: (parent.width - self.width)/2 + root.dx * 1px;
+                            y: (parent.height - self.height)/2 + root.dy * 1px;
+                        }
+                    }
+                HorizontalLayout {
+                    height:18px;
+                    spacing:7px;
+                    VerticalLayout {
+                        alignment:center;
+                        Rectangle {width:7px;height:7px;border-radius:4px;background:Theme.ok;}
+                    }
+                    Txt {
+                        text:"Авто · " + root.live;
+                        color:Theme.muted; font-size:12px; horizontal-stretch:1; min-width:0px;
+                    }
+                }
+                Card {
+                    IRow {
+                        first:true;last:true;icon:Icons.layers;tint:Theme.accent;
+                        title:"Мои модели · " + root.saved-names.length;
+                        subtitle:root.current-model>=0 ? root.saved-names[root.current-model] : "Сохранить или выбрать модель";
+                        clickable:true; clicked=>{root.library-open=true;} Chevron {}
+                    }
+                }
+                Button2{text:"Открыть Vively Studio";primary:true;icon:Icons.rules;clicked=>{root.action("studio");}}
+                if root.notice!="": Txt{text:root.notice;color:Theme.accent;wrap:word-wrap;}
+            }
+            if root.page==1: Sheet {
+                heading:"Оверлей";
+                Card { VerticalLayout {
+                    IRow {
+                        title:root.titles[0];
+                        subtitle:["Монитор","Активное окно","Выбранное окно","Свободное положение"][root.values[0]];
+                        first:true; last:root.values[0]==3; clickable:true; clicked=>{root.picker=0;} Chevron {}
+                    }
+                    if root.values[0]==0: IRow {
+                        title:root.titles[1];
+                        subtitle:root.screens[root.values[1]];
+                        first:false; last:false; clickable:true; clicked=>{root.picker=1;} Chevron {}
+                    }
+                    if root.values[0]==2: IRow {
+                        title:root.titles[2];
+                        subtitle:root.windows[root.values[2]];
+                        first:false; last:false; clickable:true; clicked=>{root.action("refresh");root.picker=2;} Chevron {}
+                    }
+                    if root.values[0]!=3: IRow {
+                        title:root.titles[3];
+                        subtitle:["Верхний левый","Верхний правый","Нижний левый","Нижний правый"][root.values[3]];
+                        first:false; last:true; clickable:true; clicked=>{root.picker=3;} Chevron {}
+                    }
+                } }
+                if root.values[0]==2: Card { Setting {
+                    title:"Режим трансляции · Beta";
+                    subtitle:root.stream-note!="" ? root.stream-note : root.streaming ? "Внутри окна до смены привязки" : "Показывать аватар при захвате окна";
+                    checked:root.streaming;toggle=>{root.action("stream");}
+                } }
+                if root.values[0]==3: Button2{text:"Перетащить модель";primary:true;clicked=>{root.action("move");}}
+                Controls {
+                        Range{label:"Размер";unit:"пкс";low:48;high:800;value:root.values[4];change(v)=>{root.change("size",v);}}
+                        if root.values[0]!=3:Range{label:"Отступ";unit:"пкс";low:0;high:100;value:root.values[5];change(v)=>{root.change("margin",v);}}
+                }
+                Card { Setting {title:"Отзеркаливать слева";checked:root.flags[1];toggle=>{root.action("mirror");}} }
+            }
+            if root.page==2: Sheet {
+                heading:"Настройки";
+                Card { VerticalLayout {
+                    Setting {title:"Использовать микрофон";last:false;icon:root.glyphs[4];tint:Theme.ok;checked:!root.flags[4];toggle=>{root.action("mute");}}
+                    IRow {title:"Устройство";subtitle:root.inputs[root.values[10]];icon:Icons.gear;clickable:true;last:true;
+                        clicked=>{root.action("refresh");root.picker=4;} Chevron {}}
+                    VerticalLayout {padding:12px;padding-top:4px;spacing:7px;
+                        Txt{height:20px;text:root.mic-status;color:Theme.muted;}
+                        Rectangle{height:6px;background:Theme.dim;border-radius:3px;
+                            Rectangle{x:0;width:parent.width * min(1,root.level / 0.3);background:Theme.accent;border-radius:3px;}
+                            Rectangle{x:(parent.width - 2px)*root.values[11]/30;width:2px;background:Theme.text;}
+                        }
+                    }
+                } }
+                VerticalLayout {
+                    spacing:6px;
+                    Section {text:"КНОПКА «ЗАКРЫТЬ»";}
+                    Segmented {
+                        items:root.native-frame ? ["В панель задач","Выход"] : ["В трей","В панель задач","Выход"];
+                        current:root.close-action - (root.native-frame ? 1 : 0);
+                        changed(i)=>{root.change("close-action",i + (root.native-frame ? 1 : 0));}
+                    }
+                }
+                Section {text:"ПРИЛОЖЕНИЕ";}
+                Card { VerticalLayout {
+                    IRow {title:"Vively";subtitle:"Версия " + root.version;picture:root.settings-logo;first:true;}
+                    IRow {title:root.update-title;subtitle:root.update-note;icon:Icons.refresh;clickable:!root.update-busy;
+                        clicked=>{root.action("update");} if !root.update-busy: Chevron {}}
+                    IRow {title:"Выйти из Vively";icon:Icons.power;tint:Theme.bad;last:true;clickable:true;clicked=>{root.action("exit");}}
+                } }
+            }
+        }
+
+        // ================= Нижняя панель =================
+        Rectangle {
+            height: 60px;
+            background: Theme.panel;
+            Rectangle { y: 0; height: 1px; background: #1f232b; }
+            HorizontalLayout {
+                TabButton {
+                    width: root.width / 3;
+                    label:"Модель";icon:Icons.layers;active:root.page==0;
+                    clicked=>{root.page=0;}
+                }
+                TabButton {
+                    width: root.width / 3;
+                    label:"Оверлей";icon:Icons.monitor;active:root.page==1;
+                    clicked=>{root.page=1;}
+                }
+                TabButton {
+                    width: root.width / 3;
+                    label:"Настройки";icon:Icons.gear;active:root.page==2;
+                    clicked=>{root.page=2;}
+                }
+            }
+        }
+    }
+    if root.picker>=0: PickerPanel {
+        title:root.titles[root.picker]; icon:root.glyphs[root.picker];
+        close=>{root.picker = -1;}
+        PickerScrollList {
+            for item[i] in root.options: PickerOption {
+                title:item;icon:root.glyphs[root.picker];action-icon:Icons.right;
+                selected:i==root.values[root.picker==4 ? 10 : root.picker];
+                clicked=>{root.change(["anchor","screen","window","corner","input"][root.picker],i);root.picker = -1;}
+            }
+        }
+        if root.picker==4: Button2{text:"Обновить устройства";icon:Icons.refresh;clicked=>{root.action("refresh");}}
+        if root.options.length==0: Txt{text:"Список пуст";color:Theme.muted;}
+    }
+    if root.library-open: PickerPanel {
+        title:"Мои модели"; icon:Icons.layers;
+        compact:root.pending>=0;
+        close=>{root.library-open=false;}
+        if root.pending<0: VerticalLayout {
+            spacing:10px;
+            HorizontalLayout {
+                spacing:8px;
+                Field {
+                    text <=> root.draft;placeholder-text:"Имя модели";
+                    accepted(t)=>{root.action("snapshot");}
+                }
+                Button2 {width:119px;text:"Сохранить";icon:Icons.plus;primary:true;available:root.draft!="";clicked=>{root.action("snapshot");}}
+            }
+            if root.saved-names.length==0: Txt {
+                height:64px;wrap:word-wrap;color:Theme.muted;
+                text:"Введите имя, чтобы сохранить набор кадров. Копии PNG останутся в библиотеке.";
+            }
+            if root.saved-names.length>0: Section {text:"СОХРАНЕНЫ · "+root.saved-names.length;}
+            PickerScrollList {
+                spacing:3px;
+                for name[i] in root.saved-names: Rectangle {
+                    height:52px;
+                    border-radius:9px;
+                    background:root.current-model==i ? #153431 : choose.has-hover ? Theme.card2 : Theme.card;
+                    animate background {duration:120ms;}
+                    if root.current-model==i: Rectangle {x:0;width:3px;height:26px;border-radius:2px;background:Theme.accent;}
+                    Image {x:8px;width:38px;height:42px;source:root.saved-images[i];image-fit:contain;}
+                    Txt {x:54px;width:parent.width - 66px - more.width;text:name;}
+                    choose:=TouchArea {
+                        mouse-cursor:pointer;
+                        clicked=>{
+                            if self.mouse-x > self.width - 36px {menu.show();}
+                            else if root.unsaved {root.pending=i;}
+                            else {root.change("select-model",i);}
+                        }
+                    }
+                    more:=Rectangle {
+                        x:parent.width - self.width - 6px;
+                        width:choose.has-hover ? 26px : 0px;
+                        animate width {duration:120ms;easing:ease-out;}
+                        height:26px;clip:true;
+                        Rectangle {
+                            x:0;width:26px;height:26px;border-radius:6px;
+                            property<bool> over:choose.mouse-x > choose.width - 36px;
+                            background:over ? #ffffff14 : transparent;
+                            Icon {width:15px;height:15px;commands:Icons.more;tint:parent.over ? Theme.text : Theme.muted;}
+                        }
+                    }
+                    menu:=PopupWindow {
+                        x:parent.width - 156px;y:44px;width:150px;height:44px;
+                        Rectangle {
+                            background:Theme.card2;border-radius:10px;border-width:1px;border-color:Theme.line;
+                            VerticalLayout {padding:5px;
+                                MenuRow {text:"Удалить";icon:Icons.trash;danger:true;clicked=>{menu.close();root.change("archive",i);}}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.pending>=0: VerticalLayout {
+            spacing:8px;
+            PropertyHeading {text:root.saved-names[root.pending];}
+            Text {height:30px;wrap:word-wrap;color:Theme.muted;
+                text:"Текущие кадры не сохранены в библиотеке. Заменить их?";}
+            HorizontalLayout {
+                height:36px;
+                spacing:8px;
+                Button2{text:"Отмена";clicked=>{root.pending = -1;}}
+                Button2{text:"Переключить";primary:true;
+                    clicked=>{root.change("select-model",root.pending);root.pending = -1;}}
+            }
+        }
+    }
+    // Тонкая обводка (у окна без рамки иначе сливается с фоном)
+    Rectangle {
+        border-width: 1px;
+        border-color: #2a2f38;
+        border-radius: 0px;
+    }
+    }
+}
