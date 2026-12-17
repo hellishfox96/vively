@@ -1,5 +1,5 @@
 import { ScrollView } from "std-widgets.slint";
-import { PropertyHeading, Tip } from "foxray.slint";
+import { Back, Chip, Hint, CornerMasks, InfoDot, PropertyHeading, Tip } from "foxray.slint";
 import { Segmented, MenuRow, Theme, Icons, Icon, IconButton, Field, CaptionButton, TabButton, Button2, Switch, Page, IRow, Chevron, Card, Section, PickerPanel, PickerOption, PickerScrollList } from "foxray.slint";
 
 component Txt inherits Text {color:Theme.text;font-size:13px;vertical-alignment:center;overflow:elide;}
@@ -464,6 +464,7 @@ component Setting inherits IRow {
     clicked=>{root.toggle();}
     VerticalLayout { alignment:center; Switch {on:root.checked; toggled(v) => {root.toggle();}} }
 }
+export struct ReleaseRow { version:string, date:string, notes:[string], installed:bool, is-new:bool }
 export component App inherits Window {
     in property<bool> linux-frame;
     no-frame:root.linux-frame;
@@ -485,7 +486,7 @@ export component App inherits Window {
         picker==1 ? screens : picker==2 ? windows : picker==3 ? ["Верхний левый","Верхний правый","Нижний левый","Нижний правый"] : inputs;
     property<[string]> titles:["Привязка","Монитор","Окно","Угол","Микрофон"];
     property<[string]> glyphs:[Icons.layers,Icons.monitor,Icons.app,Icons.rules,"M9 5 A3 3 0 0 1 15 5 V11 A3 3 0 0 1 9 11 Z M5 10 V11 A7 7 0 0 0 19 11 V10 M12 18 V22"];
-    changed page => {root.picker = -1;}
+    changed page => {root.picker = -1;if root.page!=2 {root.updates-open=false;}}
     in-out property<int> page;
     in property<[image]> frames;
     in property<image> preview;
@@ -517,9 +518,22 @@ export component App inherits Window {
     property<int> pending:-1;
     in property<int> close-action;
     in property<string> version;
-    in property<string> update-title:"Проверить обновления";
-    in property<string> update-note:"GitHub Releases";
     in property<bool> update-busy;
+    in property<bool> installing;
+    in property<bool> history-error;
+    in property<bool> installed;
+    in property<bool> auto-check:true;
+    in property<string> update-latest;
+    in property<string> update-checked;
+    in property<string> update-status;
+    property<bool> update-bad:update-status!="";
+    property<bool> update-available:update-latest!="" && !installed;
+    in property<[ReleaseRow]> releases;
+    in-out property<bool> updates-open;
+    changed updates-open => {
+        Tip.text="";
+        if self.updates-open {root.action("open-updates");}
+    }
     changed library-open => {root.pending = -1;root.draft="";}
     surface:=WindowSurface {
         framed:root.linux-frame;
@@ -616,7 +630,7 @@ export component App inherits Window {
                         }
                         Text {text:root.stream-note;wrap:word-wrap;font-size:12px;color:Theme.muted;}
                         if root.offer-admin: Button2 {
-                            text:"Перезапустить от имени администратора";primary:true;available:!root.update-busy;
+                            text:"Перезапустить от имени администратора";primary:true;available:!root.installing && !root.installed;
                             clicked=>{root.action("restart-admin");}
                         }
                     }
@@ -631,7 +645,115 @@ export component App inherits Window {
                 }
                 Card { Setting {title:"Отзеркаливать слева";checked:root.flags[1];toggle=>{root.action("mirror");}} }
             }
-            if root.page==2: Sheet {
+            if root.page == 2 && root.updates-open: Page {
+                usv := ScrollView {
+                VerticalLayout {
+                    width: usv.visible-width;
+                    padding: 16px;
+                    padding-top: 8px;
+                    padding-bottom: 16px;
+                    spacing: 12px;
+                    alignment: start;
+                    VerticalLayout {
+                        spacing: 10px;
+                        Back { text: "Настройки"; clicked => { root.updates-open = false; } }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            Text { text: "Обновления"; font-size: 21px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                            VerticalLayout {
+                                alignment: center;
+                                InfoDot { tip: "При включённой автопроверке Vively ищет новые версии на GitHub при запуске. Нажмите «Обновить», чтобы скачать новую версию и перезапустить Vively. Настройки и модели сохранятся."; }
+                            }
+                        }
+                    }
+                    // Карточка версии: что стоит, что есть, кнопка.
+                    Rectangle {
+                        border-radius: 14px;
+                        background: root.update-available ? @linear-gradient(120deg, #123b36 0%, #1c2028 70%) : Theme.card;
+                        CornerMasks { width: parent.width; height: parent.height; }
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            HorizontalLayout {
+                                spacing: 12px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Image { source: @image-url("../logo.svg"); width: 40px; height: 40px; image-fit: contain; image-rendering: smooth; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: root.installed ? "Обновление установлено" : root.update-available ? "Доступна версия " + root.update-latest : "Vively " + root.version;
+                                        font-size: 17px;
+                                        font-weight: 700;
+                                        color: Theme.text;
+                                    }
+                                    // Две строки: что стоит / когда проверяли — в одну не влезает.
+                                    Text {
+                                        text: root.installed ? "Перезапустите Vively" : root.update-busy ? (root.installing ? "Установка обновления…" : "Проверка обновлений…")
+                                            : root.update-available ?  "Установлена версия " + root.version
+                                            : root.update-bad ? "Ошибка проверки" : root.update-checked == "" ? "Проверок пока не было" : "Установлена последняя версия";
+                                        font-size: 11.5px;
+                                        color: root.update-bad ? Theme.bad : Theme.muted;
+                                        overflow: elide;
+                                    }
+                                    if root.update-checked != "" && !root.update-busy: Text {
+                                        text: root.update-checked;
+                                        font-size: 10.5px;
+                                        color: Theme.dim;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                            Button2 {
+                                text: root.installed ? "Перезапустить Vively" : root.installing ? "Обновление…" : root.update-busy ? "Проверка…" : root.update-available ? "Обновить до " + root.update-latest + " и перезапустить" : "Проверить";
+                                primary: root.update-available || root.installed;
+                                raised: !root.update-available && !root.installed;
+                                available: !root.update-busy;
+                                clicked => { root.action(root.installed ? "restart-update" : root.update-available ? "install-update" : "check-update"); }
+                            }
+                        }
+                    }
+                    if root.update-bad: Hint { text: root.update-status; bad: true; }
+                    Card { Setting {title:"Автопроверка обновлений";subtitle:"При запуске Vively";icon:Icons.refresh;tint:Theme.accent;
+                        checked:root.auto-check;toggle=>{root.action("auto-check");}
+                    } }
+                    if root.history-error && !root.update-bad: Hint {text:"Не удалось загрузить историю версий.";bad:true;}
+                    if root.releases.length > 0: VerticalLayout {
+                        padding-top: 6px;
+                        Section { text: "ЧТО НОВОГО"; }
+                    }
+                    for r in root.releases: Rectangle {
+                        border-radius: 12px;
+                        background: Theme.card;
+                        opacity: r.is-new || r.installed ? 1 : 0.8;
+                        VerticalLayout {
+                            padding: 12px;
+                            padding-bottom: 10px;
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text { text: r.version; font-size: 13.5px; font-weight: 700; color: Theme.text; vertical-alignment: center; }
+                                if r.is-new: VerticalLayout { alignment: center; Chip { text: "новая"; tint: Theme.accent; } }
+                                if r.installed: VerticalLayout { alignment: center; Chip { text: "установлена"; } }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: r.date; font-size: 10.5px; color: Theme.dim; vertical-alignment: center; }
+                            }
+                            // Высота строки — по тексту с переносами: ширина задана явно, иначе Slint
+                            // считает перенесённый текст одной строкой и список не долистывается.
+                            for n in r.notes: Rectangle {
+                                height: nt.preferred-height;
+                                Text { x: 0; y: 0; text: "•"; color: Theme.dim; font-size: 12px; }
+                                nt := Text { x: 12px; y: 0; width: parent.width - 12px; text: n; color: #c9ced8; font-size: 12px; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                }
+            }
+            }
+            if root.page==2 && !root.updates-open: Sheet {
                 heading:"Настройки";
                 Card { VerticalLayout {
                     Setting {title:"Использовать микрофон";last:false;icon:root.glyphs[4];tint:Theme.ok;checked:!root.flags[4];toggle=>{root.action("mute");}}
@@ -657,9 +779,11 @@ export component App inherits Window {
                 }
                 Section {text:"ПРИЛОЖЕНИЕ";}
                 Card { VerticalLayout {
-                    IRow {title:"Vively";subtitle:"Версия " + root.version;picture:root.settings-logo;first:true;}
-                    IRow {title:root.update-title;subtitle:root.update-note;icon:Icons.refresh;clickable:!root.update-busy;
-                        clicked=>{root.action("update");} if !root.update-busy: Chevron {}}
+                    IRow {title:"Обновления";subtitle:root.installed ? "Нужен перезапуск" : "Установлена версия " + root.version;picture:root.settings-logo;first:true;clickable:true;
+                        clicked=>{root.updates-open=true;}
+                        if root.update-available:VerticalLayout{alignment:center;Chip{text:root.update-latest;tint:Theme.accent;}}
+                        Chevron{}
+                    }
                     if root.linux-frame: IRow {title:"Добавить в меню приложений";subtitle:root.shortcut-note;icon:Icons.plus;clickable:true;clicked=>{root.action("shortcut");}}
                     IRow {title:"Выйти из Vively";icon:Icons.power;tint:Theme.bad;last:true;clickable:true;clicked=>{root.action("exit");}}
                 } }
@@ -685,10 +809,17 @@ export component App inherits Window {
                 TabButton {
                     width: surface.width / 3;
                     label:"Настройки";icon:Icons.gear;active:root.page==2;
-                    clicked=>{root.page=2;}
+                    clicked=>{root.page=2;root.updates-open=false;}
+                    if root.update-available:Rectangle {x:parent.width/2 + 11px;y:10px;width:7px;height:7px;border-radius:4px;background:Theme.accent;}
                 }
             }
         }
+    }
+    if root.updates-open && Tip.text!="": Rectangle {
+        x:16px;width:surface.width - 32px;height:tip-text.preferred-height + 22px;
+        y:Tip.y + 5px - root.pad;
+        background:#1b3032;border-color:#30655e;border-width:1px;border-radius:10px;
+        tip-text:=Text{x:12px;y:11px;width:parent.width - 24px;wrap:word-wrap;font-size:12px;color:Theme.text;text:Tip.text;}
     }
     if root.picker>=0: PickerPanel {
         title:root.titles[root.picker]; icon:root.glyphs[root.picker];

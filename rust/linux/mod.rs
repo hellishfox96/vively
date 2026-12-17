@@ -10,9 +10,18 @@ pub(super) fn run() -> Result<(), String> {
         .truncate(false)
         .open(dir.join("instance.lock"))
         .map_err(|e| e.to_string())?;
-    instance
-        .try_lock()
-        .map_err(|e| format!("Профиль Vively занят: {e}"))?;
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match instance.try_lock() {
+            Ok(()) => break,
+            Err(std::fs::TryLockError::WouldBlock)
+                if update::after_update() && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(50))
+            }
+            Err(e) => return Err(format!("Профиль Vively занят: {e}")),
+        }
+    }
     std::env::set_var("SLINT_BACKEND", "winit-software");
     let ui = App::new().map_err(|e| e.to_string())?;
     slint::set_xdg_app_id(frame::ID).map_err(|e| e.to_string())?;
@@ -46,6 +55,7 @@ pub(super) fn run() -> Result<(), String> {
     state.images(&ui);
     let (_sender, receiver) = bind(&state, &ui, &bar);
     state.show(&ui);
+    state.updater.setup(&ui, state.s.auto_check);
     let timer = Timer::default();
     let mut refresh = Instant::now();
     timer.start(TimerMode::Repeated, Duration::from_millis(30), move || {

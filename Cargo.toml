@@ -1,6 +1,6 @@
 [package]
 name = "vively"
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 default-run = "Vively"
 repository = "https://github.com/hellishfox96/vively"

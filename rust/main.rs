@@ -214,6 +214,7 @@ impl State {
             ][..],
         ));
         ui.set_close_action(s.close_action);
+        ui.set_auto_check(s.auto_check);
         ui.set_flags(ModelRc::from(
             &[
                 s.hidden,
@@ -455,9 +456,17 @@ impl State {
     }
     fn command(&mut self, ui: &App, bar: &Placement, key: &str, v: i32) -> Result<(), String> {
         let i = v as usize;
-        if key == "update" {
-            self.updater.click(ui);
-            return Ok(());
+        match key {
+            "open-updates" | "check-update" => {
+                self.updater.open(ui, key == "check-update");
+                return Ok(());
+            }
+            "install-update" => {
+                self.updater.start(ui, true);
+                return Ok(());
+            }
+            "restart-update" => return self.updater.restart(&self.s),
+            _ => {}
         }
         if key == "exit" || (key == "hide" && self.s.close_action == 2) {
             self.save();
@@ -477,6 +486,13 @@ impl State {
             self.stop_stream(ui, "");
         }
         match key {
+            "auto-check" => {
+                self.s.auto_check = !self.s.auto_check;
+                ui.set_auto_check(self.s.auto_check);
+                if self.s.auto_check {
+                    self.updater.open(ui, false);
+                }
+            }
             "studio" => {
                 self.open_studio(ui)?;
                 return Ok(());
@@ -486,7 +502,9 @@ impl State {
                 return Ok(());
             }
             #[cfg(windows)]
-            "restart-admin" if ui.get_offer_admin() && !ui.get_update_busy() => {
+            "restart-admin"
+                if ui.get_offer_admin() && !ui.get_installing() && !ui.get_installed() =>
+            {
                 if !self.selected.as_ref().is_some_and(|t| {
                     desktop::candidate(t.handle) == Some(t.pid) && elevation::needs_admin(t.pid)
                 }) {
@@ -671,7 +689,7 @@ impl State {
         }
     }
     fn tick(&mut self, ui: &App, bar: &Placement) {
-        self.updater.poll(ui);
+        self.updater.poll(ui, &self.s);
         if self.save_at.is_some_and(|time| time <= Instant::now()) {
             self.save()
         }
@@ -817,11 +835,12 @@ fn run() -> Result<(), String> {
     let weak = ui.as_weak();
     let mut last_refresh = Instant::now();
     state.show(&ui);
+    state.updater.setup(&ui, state.s.auto_check);
     if !cfg!(test) {
         let key = taskbar::argument();
         if elevation::resuming() {
             ui.set_page(1);
-        } else if std::env::args_os().nth(1).is_some() {
+        } else if !update::after_update() && std::env::args_os().nth(1).is_some() {
             let _ = sender.send(((if key == "show" { "settings" } else { key }).into(), 0));
         }
         std::thread::spawn(|| {
@@ -968,7 +987,7 @@ fn main() {
     unsafe {
         // Keep the legacy mutex: both versions use the same profile.
         let deadline = Instant::now() + Duration::from_secs(10);
-        let resume = elevation::resuming();
+        let resume = elevation::resuming() || update::after_update();
         let instance = loop {
             let handle = CreateMutexW(std::ptr::null(), 0, w!("Local\\CornerTuber"));
             if !handle.is_null() {
